@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/theme.dart';
 import '../models/number_config.dart';
 import '../services/assistant_repository.dart';
 import '../services/auth_service.dart';
@@ -49,7 +51,8 @@ class _MainShellState extends State<MainShell> {
     _outboundRepo =
         widget.outboundRepo ?? OutboundRepository(Supabase.instance.client);
     widget.assistantRepo.ensureDefaultSetup().catchError((_) => null);
-    _notifSub = widget.pushService.openedInteractionStream.listen(_openByInteraction);
+    _notifSub =
+        widget.pushService.openedInteractionStream.listen(_openByInteraction);
     _numberSub = widget.assistantRepo.watchNumberConfig().listen((numCfg) {
       if (mounted) {
         setState(() {
@@ -76,6 +79,14 @@ class _MainShellState extends State<MainShell> {
     } catch (_) {}
   }
 
+  void _openAssistantScreen() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AssistantScreen(assistantRepo: widget.assistantRepo),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _notifSub?.cancel();
@@ -89,58 +100,99 @@ class _MainShellState extends State<MainShell> {
       HomeScreen(
         callRepo: widget.callRepo,
         assistantRepo: widget.assistantRepo,
-        onOpenSetup: () => setState(() => _index = 3),
+        onOpenSetup: () => setState(() => _index = 2),
+        onOpenAssistant: _openAssistantScreen,
       ),
       OutboundScreen(
         outboundRepo: _outboundRepo,
         assistantRepo: widget.assistantRepo,
-        onOpenSetup: () => setState(() => _index = 3),
+        onOpenSetup: () => setState(() => _index = 2),
       ),
-      AssistantScreen(assistantRepo: widget.assistantRepo),
       SetupScreen(assistantRepo: widget.assistantRepo),
       SettingsScreen(
         authService: widget.authService,
         assistantRepo: widget.assistantRepo,
         callRepo: widget.callRepo,
         pushService: widget.pushService,
+        onOpenAssistant: _openAssistantScreen,
       ),
     ];
 
+    final activeIndicatorColor = switch (_index) {
+      0 => AppTheme.tealBg,
+      1 => AppTheme.brandBlueBg,
+      2 => _setupVerified ? AppTheme.successBg : AppTheme.amberBg,
+      _ => AppTheme.violetBg,
+    };
+
     return Scaffold(
       body: IndexedStack(index: _index, children: pages),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: [
-          const NavigationDestination(
-            icon: Icon(Icons.call_received_outlined),
-            selectedIcon: Icon(Icons.call_received_rounded),
-            label: 'Calls',
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border(top: BorderSide(color: AppTheme.borderLight)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: NavigationBarTheme(
+          data: Theme.of(context).navigationBarTheme.copyWith(
+                indicatorColor: activeIndicatorColor,
+              ),
+          child: NavigationBar(
+            selectedIndex: _index,
+            onDestinationSelected: (i) => setState(() => _index = i),
+            destinations: [
+              const NavigationDestination(
+                icon: Icon(LucideIcons.phoneIncoming, color: AppTheme.inkMuted),
+                selectedIcon: Icon(
+                  LucideIcons.phoneIncoming,
+                  color: AppTheme.primaryTeal,
+                ),
+                label: 'Calls',
+              ),
+              const NavigationDestination(
+                icon: Icon(LucideIcons.phoneOutgoing, color: AppTheme.inkMuted),
+                selectedIcon: Icon(
+                  LucideIcons.phoneOutgoing,
+                  color: AppTheme.brandBlue,
+                ),
+                label: 'Dial AI',
+              ),
+              NavigationDestination(
+                icon: Badge(
+                  isLabelVisible: !_setupVerified,
+                  backgroundColor: AppTheme.spamAmber,
+                  child: const Icon(
+                    LucideIcons.smartphone,
+                    color: AppTheme.inkMuted,
+                  ),
+                ),
+                selectedIcon: Badge(
+                  isLabelVisible: !_setupVerified,
+                  backgroundColor: AppTheme.spamAmber,
+                  child: Icon(
+                    LucideIcons.smartphone,
+                    color: _setupVerified
+                        ? AppTheme.successGreen
+                        : AppTheme.spamAmber,
+                  ),
+                ),
+                label: 'Setup',
+              ),
+              const NavigationDestination(
+                icon: Icon(
+                  LucideIcons.slidersHorizontal,
+                  color: AppTheme.inkMuted,
+                ),
+                selectedIcon: Icon(
+                  LucideIcons.slidersHorizontal,
+                  color: AppTheme.violet,
+                ),
+                label: 'Settings',
+              ),
+            ],
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.outbound_outlined),
-            selectedIcon: Icon(Icons.outbound_rounded),
-            label: 'Dial AI',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.smart_toy_outlined),
-            selectedIcon: Icon(Icons.smart_toy_rounded),
-            label: 'Assistant',
-          ),
-          NavigationDestination(
-            icon: Badge(
-              isLabelVisible: !_setupVerified,
-              child: const Icon(Icons.phonelink_setup_outlined),
-            ),
-            selectedIcon: const Icon(Icons.phonelink_setup_rounded),
-            label: 'Setup',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings_rounded),
-            label: 'Settings',
-          ),
-        ],
+        ),
       ),
     );
   }

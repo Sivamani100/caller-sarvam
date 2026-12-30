@@ -11,11 +11,22 @@ export interface TranscriptTurn {
 export function normalizeUrgency(raw: unknown, durationSeconds: number, transcript: TranscriptTurn[]): CallUrgency {
   if (typeof raw === "string") {
     const clean = raw.trim().toLowerCase();
-    if (clean === "urgent" || clean === "high" || clean === "emergency") return "urgent";
-    if (clean === "spam" || clean === "telemarketer" || clean === "promotional" || clean === "robocall") {
+    if (clean === "urgent" || clean === "high" || clean === "emergency" || clean === "hot") {
+      return "urgent";
+    }
+    if (
+      clean === "spam" ||
+      clean === "telemarketer" ||
+      clean === "promotional" ||
+      clean === "robocall" ||
+      clean === "not_interested" ||
+      clean === "wrong_number"
+    ) {
       return "spam";
     }
-    if (clean === "normal" || clean === "low" || clean === "medium") return "normal";
+    if (clean === "normal" || clean === "low" || clean === "medium" || clean === "callback_requested") {
+      return "normal";
+    }
   }
 
   if (durationSeconds < 3 && transcript.length === 0) {
@@ -23,6 +34,26 @@ export function normalizeUrgency(raw: unknown, durationSeconds: number, transcri
   }
 
   return "normal";
+}
+
+export function cleanCallerName(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const lower = trimmed.toLowerCase();
+  if (
+    lower === "unknown" ||
+    lower === "null" ||
+    lower === "none" ||
+    lower === "n/a" ||
+    lower === "na" ||
+    lower === "not provided" ||
+    lower === "not specified" ||
+    lower === "anonymous"
+  ) {
+    return null;
+  }
+  return trimmed;
 }
 
 export function extractVariables(payload: Record<string, unknown>): Record<string, unknown> {
@@ -189,14 +220,25 @@ export async function fetchSarvamRecording(
   if (!cfg.apiKey || !cfg.orgId || !cfg.workspaceId) {
     throw new Error("Sarvam API credentials (SARVAM_API_KEY/ORG_ID/WORKSPACE_ID) not configured");
   }
-  const encodedInteraction = interactionId
+  const encodedWhole = encodeURIComponent(interactionId);
+  const urlEncoded = `https://apps.sarvam.ai/api/analytics/v1/${encodeURIComponent(cfg.orgId)}/${encodeURIComponent(cfg.workspaceId)}/${encodeURIComponent(appId)}/recordings/${encodedWhole}`;
+
+  const res = await fetch(urlEncoded, {
+    method: "GET",
+    headers: {
+      "X-API-Key": cfg.apiKey,
+    },
+  });
+  if (res.ok || !interactionId.includes("/")) {
+    return res;
+  }
+
+  const slashPreserved = interactionId
     .split("/")
     .map((part) => encodeURIComponent(part))
     .join("/");
-
-  const url = `https://apps.sarvam.ai/api/analytics/v1/${encodeURIComponent(cfg.orgId)}/${encodeURIComponent(cfg.workspaceId)}/${encodeURIComponent(appId)}/recordings/${encodedInteraction}`;
-
-  return await fetch(url, {
+  const urlSlash = `https://apps.sarvam.ai/api/analytics/v1/${encodeURIComponent(cfg.orgId)}/${encodeURIComponent(cfg.workspaceId)}/${encodeURIComponent(appId)}/recordings/${slashPreserved}`;
+  return await fetch(urlSlash, {
     method: "GET",
     headers: {
       "X-API-Key": cfg.apiKey,
@@ -452,6 +494,7 @@ export async function initiateSarvamOutboundCall(input: {
   agentPhoneNumber: string;
   userPhoneNumber: string;
   initialBotMessage?: string;
+  agentVariables?: Record<string, unknown>;
   webhookUrl?: string;
   metadata?: Record<string, unknown>;
 }): Promise<{ attempt_id: string }> {
@@ -468,6 +511,10 @@ export async function initiateSarvamOutboundCall(input: {
       agent_phone_number: input.agentPhoneNumber,
     },
   };
+
+  if (input.agentVariables && Object.keys(input.agentVariables).length > 0) {
+    appConfig.agent_variables = input.agentVariables;
+  }
 
   if (input.initialBotMessage && input.initialBotMessage.trim().length > 0) {
     appConfig.app_overrides = {

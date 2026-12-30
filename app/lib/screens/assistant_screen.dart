@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../core/phone_utils.dart';
+import '../core/theme.dart';
 import '../models/assistant_config.dart';
 import '../models/known_caller.dart';
 import '../services/assistant_repository.dart';
 import '../services/contact_picker_service.dart';
+import '../widgets/ui_kit.dart';
 
 class AssistantScreen extends StatefulWidget {
   const AssistantScreen({super.key, required this.assistantRepo});
@@ -52,9 +55,10 @@ class _AssistantScreenState extends State<AssistantScreen> {
             _nameCtrl.text = cfg.ownerDisplayName;
             _greetingCtrl.text = cfg.greetingTemplate;
             _allowedInfoCtrl.text = cfg.allowedInfo;
-            _preferredLanguage = _validPreferredLangs.contains(cfg.preferredLanguage)
-                ? cfg.preferredLanguage
-                : 'te-IN';
+            _preferredLanguage =
+                _validPreferredLangs.contains(cfg.preferredLanguage)
+                    ? cfg.preferredLanguage
+                    : 'te-IN';
             _summaryLanguage = _validSummaryLangs.contains(cfg.summaryLanguage)
                 ? cfg.summaryLanguage
                 : 'en';
@@ -110,22 +114,26 @@ class _AssistantScreenState extends State<AssistantScreen> {
             if (existing == null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: OutlinedButton.icon(
-                  onPressed: () async {
-                    try {
-                      final picked = await ContactPickerService.pickPhoneContact();
-                      if (picked != null) {
-                        phoneCtrl.text =
-                            PhoneUtils.normalizeIndianPhone(picked.number) ??
-                            picked.number;
-                        if (nameCtrl.text.trim().isEmpty) {
-                          nameCtrl.text = picked.name;
+                child: SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      try {
+                        final picked =
+                            await ContactPickerService.pickPhoneContact();
+                        if (picked != null) {
+                          phoneCtrl.text =
+                              PhoneUtils.normalizeIndianPhone(picked.number) ??
+                                  picked.number;
+                          if (nameCtrl.text.trim().isEmpty) {
+                            nameCtrl.text = picked.name;
+                          }
                         }
-                      }
-                    } catch (_) {}
-                  },
-                  icon: const Icon(Icons.contacts_rounded),
-                  label: const Text('Pick from Phone Contacts'),
+                      } catch (_) {}
+                    },
+                    icon: const Icon(LucideIcons.users, size: 17),
+                    label: const Text('Pick from Phone Contacts'),
+                  ),
                 ),
               ),
             TextField(
@@ -203,16 +211,27 @@ class _AssistantScreenState extends State<AssistantScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('AI Assistant')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
-          Card(
+          AppCard(
+            color: _isActive ? AppTheme.successBg : AppTheme.subtleSurface,
+            borderColor:
+                _isActive ? AppTheme.successBorder : AppTheme.borderLight,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: AppIconBadge(
+                icon: LucideIcons.bot,
+                color: _isActive ? AppTheme.successGreen : AppTheme.inkMuted,
+                backgroundColor: Colors.white,
+              ),
               title: const Text(
                 'Answer Forwarded Calls',
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
               subtitle: const Text(
                 'Turn off temporarily if you want AI to say only unavailable.',
+                style: TextStyle(fontSize: 12.5),
               ),
               value: _isActive,
               onChanged: (v) => setState(() => _isActive = v),
@@ -221,113 +240,118 @@ class _AssistantScreenState extends State<AssistantScreen> {
 
           const SizedBox(height: 12),
 
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(
-                    controller: _nameCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Your Name (spoken by AI)',
-                      hintText: 'Siva / శివ',
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: _nameCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Company / Lead Owner Name',
+                    hintText: 'Gateway Software Solutions',
+                    prefixIcon: Icon(LucideIcons.user, size: 18),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _greetingCtrl,
+                  maxLines: 3,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                    labelText: 'Opening Greeting ({owner_name} placeholder)',
+                    prefixIcon: Icon(LucideIcons.messageSquareText, size: 18),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(13),
+                  decoration: BoxDecoration(
+                    color: AppTheme.tealBg,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppTheme.tealBorder),
+                  ),
+                  child: Text(
+                    'Preview: ${_greetingCtrl.text.replaceAll('{owner_name}', _nameCtrl.text.trim().isEmpty ? 'Owner' : _nameCtrl.text.trim())}',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppTheme.primaryTeal,
+                      fontWeight: FontWeight.w600,
+                      height: 1.4,
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _greetingCtrl,
-                    maxLines: 3,
-                    onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(
-                      labelText: 'Opening Greeting ({owner_name} placeholder)',
-                    ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _allowedInfoCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Extra Company Notes to Share',
+                    hintText:
+                        'e.g. Our website is gatewaywebs.com. Free consultations available tomorrow 10 AM - 6 PM.',
+                    helperText:
+                        'Warning: Any caller hears this aloud. Never enter OTPs, PINs, or private codes.',
+                    helperMaxLines: 2,
+                    prefixIcon: Icon(LucideIcons.shieldCheck, size: 18),
                   ),
-                  const SizedBox(height: 8),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade100,
-                      borderRadius: BorderRadius.circular(10),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  key: ValueKey('pref-lang-$_preferredLanguage'),
+                  initialValue: _preferredLanguage,
+                  decoration: const InputDecoration(
+                    labelText: 'Spoken Call Language',
+                    prefixIcon: Icon(LucideIcons.languages, size: 18),
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'te-IN',
+                      child: Text('Telugu (switches to English if needed)'),
                     ),
+                    DropdownMenuItem(
+                      value: 'auto',
+                      child: Text('Auto-detect (Telugu / English mix)'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'en-IN',
+                      child: Text('Indian English'),
+                    ),
+                  ],
+                  onChanged: (v) =>
+                      setState(() => _preferredLanguage = v ?? 'te-IN'),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  key: ValueKey('sum-lang-$_summaryLanguage'),
+                  initialValue: _summaryLanguage,
+                  decoration: const InputDecoration(
+                    labelText: 'Notification Summary Language',
+                    prefixIcon: Icon(LucideIcons.sparkles, size: 18),
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'en',
+                      child: Text('Crisp English (best for 5-second scan)'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'te',
+                      child: Text('Telugu'),
+                    ),
+                  ],
+                  onChanged: (v) =>
+                      setState(() => _summaryLanguage = v ?? 'en'),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _saving ? null : _saveAssistant,
                     child: Text(
-                      'Preview: ${_greetingCtrl.text.replaceAll('{owner_name}', _nameCtrl.text.trim().isEmpty ? 'Owner' : _nameCtrl.text.trim())}',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: Colors.grey.shade800,
-                      ),
+                      _saving ? 'Saving...' : 'Save Assistant Settings',
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _allowedInfoCtrl,
-                    maxLines: 3,
-                    decoration: const InputDecoration(
-                      labelText: 'Allowed Info to Share',
-                      hintText:
-                          'e.g. Leave parcels with security at Gate 2. Free after 5 PM.',
-                      helperText:
-                          'Warning: Any caller hears this aloud. Never enter OTPs, PINs, or private codes.',
-                      helperMaxLines: 2,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    key: ValueKey('pref-lang-$_preferredLanguage'),
-                    initialValue: _preferredLanguage,
-                    decoration: const InputDecoration(
-                      labelText: 'Spoken Call Language',
-                    ),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'te-IN',
-                        child: Text('Telugu (switches to English if needed)'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'auto',
-                        child: Text('Auto-detect (Telugu / English mix)'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'en-IN',
-                        child: Text('Indian English'),
-                      ),
-                    ],
-                    onChanged: (v) =>
-                        setState(() => _preferredLanguage = v ?? 'te-IN'),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    key: ValueKey('sum-lang-$_summaryLanguage'),
-                    initialValue: _summaryLanguage,
-                    decoration: const InputDecoration(
-                      labelText: 'Notification Summary Language',
-                    ),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'en',
-                        child: Text('Crisp English (best for 5-second scan)'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'te',
-                        child: Text('Telugu'),
-                      ),
-                    ],
-                    onChanged: (v) =>
-                        setState(() => _summaryLanguage = v ?? 'en'),
-                  ),
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: _saving ? null : _saveAssistant,
-                      child: Text(
-                        _saving ? 'Saving...' : 'Save Assistant Settings',
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
 
@@ -336,11 +360,12 @@ class _AssistantScreenState extends State<AssistantScreen> {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  'Saved Callers (${_knownCallers.length})',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: Text(
+                    'Saved Callers (${_knownCallers.length})',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
               ),
               FilledButton.tonalIcon(
@@ -350,41 +375,53 @@ class _AssistantScreenState extends State<AssistantScreen> {
                     horizontal: 14,
                     vertical: 10,
                   ),
+                  backgroundColor: AppTheme.violetBg,
+                  foregroundColor: AppTheme.violet,
                 ),
                 onPressed: () => _showAddCallerDialog(),
-                icon: const Icon(Icons.add_rounded),
+                icon: const Icon(LucideIcons.plus, size: 16),
                 label: const Text('Add'),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           if (_knownCallers.isEmpty)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(
-                  'Add family, regular couriers, or professors so the AI greets them by name.',
-                  style: TextStyle(color: Colors.grey.shade600),
-                ),
+            const AppCard(
+              padding: EdgeInsets.all(20),
+              child: Text(
+                'Add family, regular couriers, or professors so the AI greets them by name.',
+                style: TextStyle(color: AppTheme.inkMuted),
               ),
             )
           else
-            Card(
+            AppCard(
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: Column(
                 children: [
                   for (var i = 0; i < _knownCallers.length; i++) ...[
-                    if (i > 0) const Divider(height: 1),
+                    if (i > 0) const Divider(),
                     ListTile(
+                      leading: AppIconBadge(
+                        icon: LucideIcons.user,
+                        color: AppTheme.violet,
+                        backgroundColor: AppTheme.violetBg,
+                        size: 38,
+                        iconSize: 18,
+                      ),
                       title: Text(
                         _knownCallers[i].name,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       subtitle: Text(
                         PhoneUtils.formatDisplay(_knownCallers[i].phoneNumber),
                       ),
                       onTap: () => _showAddCallerDialog(_knownCallers[i]),
                       trailing: IconButton(
-                        icon: const Icon(Icons.delete_outline_rounded),
+                        icon: const Icon(
+                          LucideIcons.trash2,
+                          size: 18,
+                          color: AppTheme.inkMuted,
+                        ),
                         onPressed: () => _deleteCaller(_knownCallers[i]),
                       ),
                     ),

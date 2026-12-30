@@ -3,7 +3,9 @@ import { verifySarvamWebhookSignature } from "../_shared/crypto.ts";
 import { sendUserPushNotifications } from "../_shared/fcm.ts";
 import { formatDisplayPhone, normalizeIndianPhone } from "../_shared/phone.ts";
 import {
+  cleanCallerName,
   extractVariables,
+  getSarvamConfig,
   normalizeTranscript,
   normalizeUrgency,
   pickString,
@@ -57,8 +59,8 @@ Deno.serve(async (req: Request) => {
 
     const appId =
       pickString(payload, "app_id", "agent_id") ??
-      Deno.env.get("SARVAM_DEFAULT_APP_ID") ??
-      "sarvam-agent";
+      getSarvamConfig().defaultAppId ??
+      "Conversatio-136ac491-e406";
     const deploymentId = pickString(payload, "deployment_id");
 
     const aiNumber = normalizeIndianPhone(
@@ -135,11 +137,22 @@ Deno.serve(async (req: Request) => {
       knownName = known?.name ?? null;
     }
 
-    const extractedName = pickString(vars, "caller_name", "name");
+    const extractedName = cleanCallerName(
+      pickString(vars, "caller_name", "lead_name", "name"),
+    );
     const callerName = knownName ?? extractedName;
-    const reason = pickString(vars, "reason", "call_reason");
-    const callbackTime = pickString(vars, "callback_time", "preferred_callback_time");
-    let urgency = normalizeUrgency(vars.urgency, durationSeconds, transcript);
+    const reason = pickString(vars, "reason", "call_reason", "interest_area");
+    const callbackTime = pickString(
+      vars,
+      "callback_time",
+      "demo_datetime",
+      "preferred_callback_time",
+    );
+    let urgency = normalizeUrgency(
+      vars.urgency ?? vars.disposition,
+      durationSeconds,
+      transcript,
+    );
     const summary =
       pickString(vars, "summary", "call_summary") ??
       (urgency === "incomplete"

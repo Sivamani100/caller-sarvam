@@ -118,11 +118,27 @@ class CallRepository {
     return (res.data?['inserted'] as num?)?.toInt() ?? 0;
   }
 
+  bool _isValidAudioBytes(List<int> bytes) {
+    if (bytes.length <= 44) return false;
+    // Standard WAV starts with 'RIFF', MP3 starts with 'ID3' or 0xFF 0xFB
+    final isRiff =
+        bytes[0] == 0x52 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x46;
+    final isJsonOrHtml = bytes[0] == 0x7B || bytes[0] == 0x3C; // '{' or '<'
+    return isRiff || !isJsonOrHtml;
+  }
+
   Future<File> downloadRecordingToCache(String callId) async {
     final tempDir = await getTemporaryDirectory();
     final file = File('${tempDir.path}/call_recording_$callId.wav');
-    if (await file.exists() && await file.length() > 100) {
-      return file;
+    if (await file.exists()) {
+      final bytes = await file.readAsBytes();
+      if (_isValidAudioBytes(bytes)) {
+        return file;
+      }
+      await file.delete();
     }
 
     final accessToken = _client.auth.currentSession?.accessToken;
@@ -141,6 +157,11 @@ class CallRepository {
       },
     );
 
+    if (res.statusCode == 409 || res.statusCode == 202) {
+      throw Exception(
+        'Recording is still preparing on Sarvam — tap Play again in a few seconds.',
+      );
+    }
     if (res.statusCode == 410) {
       throw Exception(
         'Recording expired or no longer available from Sarvam.',
@@ -150,8 +171,23 @@ class CallRepository {
       throw Exception('Failed to load audio (HTTP ${res.statusCode})');
     }
 
+    final ct = (res.headers['content-type'] ?? '').toLowerCase();
+    if (ct.contains('application/json') || !_isValidAudioBytes(res.bodyBytes)) {
+      throw Exception('Recording file is still syncing — please tap Play again.');
+    }
+
     await file.writeAsBytes(res.bodyBytes, flush: true);
     return file;
+  }
+
+  Future<void> clearSingleCachedRecording(String callId) async {
+    try {
+      final tempDir = await getTemporaryDirectory();
+      final cachedFile = File('${tempDir.path}/call_recording_$callId.wav');
+      if (await cachedFile.exists()) {
+        await cachedFile.delete();
+      }
+    } catch (_) {}
   }
 
   Future<String?> deleteCall(String callId) async {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../core/theme.dart';
 import '../models/user_profile.dart';
@@ -8,6 +9,8 @@ import '../services/auth_service.dart';
 import '../services/call_repository.dart';
 import '../services/forwarding_service.dart';
 import '../services/push_service.dart';
+import '../widgets/ui_kit.dart';
+import 'assistant_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -16,12 +19,14 @@ class SettingsScreen extends StatefulWidget {
     required this.assistantRepo,
     required this.callRepo,
     required this.pushService,
+    this.onOpenAssistant,
   });
 
   final AuthService authService;
   final AssistantRepository assistantRepo;
   final CallRepository callRepo;
   final PushService pushService;
+  final VoidCallback? onOpenAssistant;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -42,6 +47,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final p = await widget.assistantRepo.fetchProfile();
       if (mounted) setState(() => _profile = p);
     } catch (_) {}
+  }
+
+  void _openAssistant() {
+    if (widget.onOpenAssistant != null) {
+      widget.onOpenAssistant!();
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AssistantScreen(assistantRepo: widget.assistantRepo),
+      ),
+    );
   }
 
   Future<void> _signOut() async {
@@ -98,32 +115,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showModalBottomSheet<void>(
       context: context,
       builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(22, 22, 22, 28),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'How to Turn Off Call Forwarding',
-              style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+            Row(
+              children: [
+                const AppIconBadge(
+                  icon: LucideIcons.phoneOff,
+                  color: AppTheme.spamAmber,
+                  size: 40,
+                  iconSize: 18,
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  'How to Turn Off Call Forwarding',
+                  style: Theme.of(ctx).textTheme.titleMedium,
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             const Text(
-              '1. Open Call Settings (button below).\n'
-              '2. Select your SIM → Call Forwarding → Voice.\n'
+              '1. Open Call Settings below.\n'
+              '2. Select your SIM -> Call Forwarding -> Voice.\n'
               '3. Turn OFF When busy, When unanswered, and When unreachable.\n\n'
-              'Important: Always disable call forwarding BEFORE travelling internationally to avoid double roaming charges.',
+              'Important: Always disable call forwarding before travelling internationally to avoid double roaming charges.',
+              style: TextStyle(
+                fontSize: 13.5,
+                height: 1.45,
+                color: AppTheme.inkSecondary,
+              ),
             ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: () {
-                Navigator.pop(ctx);
-                ForwardingService.openCallSettings();
-              },
-              icon: const Icon(Icons.settings_phone_rounded),
-              label: const Text('Open Call Settings'),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  ForwardingService.openCallSettings();
+                },
+                icon: const Icon(LucideIcons.slidersHorizontal, size: 17),
+                label: const Text('Open Call Settings'),
+              ),
             ),
           ],
         ),
@@ -139,100 +173,221 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
-          Card(
-            child: ListTile(
-              leading: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.asset(
-                  'assets/images/app_logo.png',
-                  width: 44,
-                  height: 44,
-                  fit: BoxFit.cover,
+          AppCard(
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Image.asset(
+                    'assets/images/app_logo.png',
+                    width: 52,
+                    height: 52,
+                    fit: BoxFit.cover,
+                  ),
                 ),
-              ),
-              title: Text(
-                _profile?.fullName.isNotEmpty == true
-                    ? _profile!.fullName
-                    : (user?.email ?? 'Signed in user'),
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: Text(
-                user?.email ??
-                    (_profile?.dpdpConsentAcceptedAt != null
-                        ? 'Consent accepted ${DateFormat.yMMMd().format(_profile!.dpdpConsentAcceptedAt!)}'
-                        : 'Telugu AI Call Assistant'),
-              ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _profile?.fullName.isNotEmpty == true
+                            ? _profile!.fullName
+                            : (user?.email ?? 'Signed in user'),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 16.5,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        user?.email ??
+                            (_profile?.dpdpConsentAcceptedAt != null
+                                ? 'Consent accepted ${DateFormat.yMMMd().format(_profile!.dpdpConsentAcceptedAt!)}'
+                                : 'Telugu AI Call Assistant'),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppTheme.inkMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+          // AI Voice & Saved Callers Entry (replaces removed 5th bottom tab cleanly)
+          AppCard(
+            color: AppTheme.tealBg,
+            borderColor: AppTheme.tealBorder,
+            onTap: _openAssistant,
+            child: Row(
+              children: [
+                const AppIconBadge(
+                  icon: LucideIcons.bot,
+                  color: AppTheme.primaryTeal,
+                  backgroundColor: Colors.white,
+                  size: 46,
+                  iconSize: 22,
+                ),
+                const SizedBox(width: 14),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'AI Voice & Saved Callers',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15.5,
+                          color: AppTheme.ink,
+                        ),
+                      ),
+                      SizedBox(height: 2),
+                      Text(
+                        'Customize your name, Telugu greeting, allowed info & VIP callers',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: AppTheme.inkSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  LucideIcons.chevronRight,
+                  size: 20,
+                  color: AppTheme.primaryTeal,
+                ),
+              ],
             ),
           ),
 
           const SizedBox(height: 12),
 
           // International Roaming Warning
-          Card(
-            color: Colors.orange.shade50,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-              side: BorderSide(color: Colors.orange.shade200),
-            ),
-            child: const ListTile(
-              leading: Icon(Icons.flight_takeoff_rounded, color: Colors.deepOrange),
-              title: Text(
-                'International Travel Warning',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: Text(
-                'Turn off conditional call forwarding before flying abroad so Indian carriers do not bill double roaming legs.',
-              ),
+          const AppCard(
+            color: AppTheme.amberBg,
+            borderColor: AppTheme.amberBorder,
+            child: Row(
+              children: [
+                AppIconBadge(
+                  icon: LucideIcons.plane,
+                  color: AppTheme.spamAmber,
+                  backgroundColor: Colors.white,
+                ),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'International Travel Warning',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14.5,
+                        ),
+                      ),
+                      SizedBox(height: 2),
+                      Text(
+                        'Turn off conditional forwarding before flying abroad to avoid double roaming charges.',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: AppTheme.inkSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
 
           const SizedBox(height: 12),
 
-          Card(
+          AppCard(
+            padding: const EdgeInsets.symmetric(vertical: 6),
             child: Column(
               children: [
                 ListTile(
-                  leading: Icon(
-                    pushReady
-                        ? Icons.notifications_active_rounded
-                        : Icons.notifications_off_outlined,
-                    color: pushReady ? Colors.green : Colors.orange,
+                  leading: AppIconBadge(
+                    icon: pushReady ? LucideIcons.bellRing : LucideIcons.bellOff,
+                    color: pushReady
+                        ? AppTheme.successGreen
+                        : AppTheme.spamAmber,
+                    size: 38,
+                    iconSize: 18,
                   ),
-                  title: const Text('Push Notifications'),
+                  title: const Text(
+                    'Push Notifications',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+                  ),
                   subtitle: Text(
                     pushReady
                         ? 'Firebase Cloud Messaging connected'
                         : (widget.pushService.initError ?? 'Not configured'),
+                    style: const TextStyle(fontSize: 12.5),
                   ),
                   trailing: TextButton(
                     onPressed: ForwardingService.openAppNotificationSettings,
                     child: const Text('Channels'),
                   ),
                 ),
-                const Divider(height: 1),
+                const Divider(),
                 ListTile(
-                  leading: const Icon(Icons.battery_saver_rounded),
-                  title: const Text('Keep Urgent Alerts Instant'),
-                  subtitle: const Text(
-                    'On Xiaomi, Vivo, Oppo & Samsung phones, allow Unrestricted battery so alerts are not delayed.',
+                  leading: const AppIconBadge(
+                    icon: LucideIcons.batteryCharging,
+                    color: AppTheme.brandBlue,
+                    size: 38,
+                    iconSize: 18,
                   ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
+                  title: const Text(
+                    'Keep Urgent Alerts Instant',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+                  ),
+                  subtitle: const Text(
+                    'Allow Unrestricted battery on Xiaomi, Vivo, Oppo & Samsung.',
+                    style: TextStyle(fontSize: 12.5),
+                  ),
+                  trailing: const Icon(LucideIcons.chevronRight, size: 18),
                   onTap: ForwardingService.openBatteryOptimizationSettings,
                 ),
-                const Divider(height: 1),
+                const Divider(),
                 ListTile(
-                  leading: const Icon(Icons.phone_disabled_rounded),
-                  title: const Text('How to Turn Off Call Forwarding'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
+                  leading: const AppIconBadge(
+                    icon: LucideIcons.phoneOff,
+                    color: AppTheme.spamAmber,
+                    size: 38,
+                    iconSize: 18,
+                  ),
+                  title: const Text(
+                    'How to Turn Off Call Forwarding',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+                  ),
+                  trailing: const Icon(LucideIcons.chevronRight, size: 18),
                   onTap: _showTurnOffForwardingSheet,
                 ),
-                const Divider(height: 1),
+                const Divider(),
                 ListTile(
-                  leading: const Icon(Icons.cleaning_services_outlined),
-                  title: const Text('Clear Cached Call Audio'),
-                  subtitle: const Text('Removes temporary downloaded WAV files'),
+                  leading: const AppIconBadge(
+                    icon: LucideIcons.eraser,
+                    color: AppTheme.primaryTeal,
+                    size: 38,
+                    iconSize: 18,
+                  ),
+                  title: const Text(
+                    'Clear Cached Call Audio',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+                  ),
+                  subtitle: const Text(
+                    'Removes temporary downloaded WAV files',
+                    style: TextStyle(fontSize: 12.5),
+                  ),
                   onTap: () async {
                     final removed = await widget.callRepo.clearAudioCache();
                     if (!context.mounted) return;
@@ -249,33 +404,54 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           const SizedBox(height: 12),
 
-          Card(
+          AppCard(
+            padding: const EdgeInsets.symmetric(vertical: 6),
             child: Column(
               children: [
-                ListTile(
-                  leading: const Icon(Icons.privacy_tip_outlined),
-                  title: const Text('Privacy & Data Retention'),
-                  subtitle: const Text(
-                    'Callers hear an AI & recording disclosure. App data is isolated with Postgres Row-Level Security; Sarvam retention follows workspace settings.',
+                const ListTile(
+                  leading: AppIconBadge(
+                    icon: LucideIcons.shieldCheck,
+                    color: AppTheme.violet,
+                    size: 38,
+                    iconSize: 18,
+                  ),
+                  title: Text(
+                    'Privacy & Data Retention',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+                  ),
+                  subtitle: Text(
+                    'Callers hear an AI & recording disclosure. App data is isolated with Postgres Row-Level Security.',
+                    style: TextStyle(fontSize: 12.5),
                   ),
                 ),
-                const Divider(height: 1),
+                const Divider(),
                 ListTile(
-                  leading: const Icon(Icons.logout_rounded),
-                  title: const Text('Sign Out'),
+                  leading: const AppIconBadge(
+                    icon: LucideIcons.logOut,
+                    color: AppTheme.inkSecondary,
+                    size: 38,
+                    iconSize: 18,
+                  ),
+                  title: const Text(
+                    'Sign Out',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+                  ),
                   onTap: _busy ? null : _signOut,
                 ),
-                const Divider(height: 1),
+                const Divider(),
                 ListTile(
-                  leading: const Icon(
-                    Icons.delete_forever_rounded,
+                  leading: const AppIconBadge(
+                    icon: LucideIcons.trash2,
                     color: AppTheme.urgentRed,
+                    size: 38,
+                    iconSize: 18,
                   ),
                   title: const Text(
                     'Delete Account & All Data',
                     style: TextStyle(
                       color: AppTheme.urgentRed,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14.5,
                     ),
                   ),
                   onTap: _busy ? null : _deleteAccount,

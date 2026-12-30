@@ -3,13 +3,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../core/app_config.dart';
 import '../core/phone_utils.dart';
+import '../core/theme.dart';
 import '../models/number_config.dart';
 import '../models/setup_status.dart';
 import '../services/assistant_repository.dart';
 import '../services/forwarding_service.dart';
+import '../widgets/ui_kit.dart';
 
 class SetupScreen extends StatefulWidget {
   const SetupScreen({super.key, required this.assistantRepo});
@@ -97,7 +100,8 @@ class _SetupScreenState extends State<SetupScreen> {
       if (mounted) {
         setState(() {
           _numberConfig = resolvedNum;
-          _aiNumberCtrl.text = resolvedNum?.aiNumber ?? AppConfig.defaultAiNumber;
+          _aiNumberCtrl.text =
+              resolvedNum?.aiNumber ?? AppConfig.defaultAiNumber;
           _ownNumberCtrl.text = resolvedNum?.ownNumber ?? '';
           _carrier = normalizeCarrier(resolvedNum?.carrier);
           _sarvamStatus = diag?.sarvam;
@@ -153,7 +157,9 @@ class _SetupScreenState extends State<SetupScreen> {
       });
     } catch (e) {
       if (mounted) {
-        setState(() => _loadError = e.toString().replaceFirst('Exception: ', ''));
+        setState(
+          () => _loadError = e.toString().replaceFirst('Exception: ', ''),
+        );
       }
     } finally {
       if (mounted) setState(() => _checking = false);
@@ -203,7 +209,7 @@ class _SetupScreenState extends State<SetupScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Enter your connection_id from indus.sarvam.ai (Deploy → Phone Numbers → Sarvam Vobiz).',
+            'Enter your connection_id from indus.sarvam.ai (Deploy -> Phone Numbers -> Sarvam Vobiz).',
           ),
         ),
       );
@@ -268,7 +274,7 @@ class _SetupScreenState extends State<SetupScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Could not open Call Settings directly. Open Phone app → Settings → Call Forwarding.',
+            'Could not open Call Settings directly. Open Phone app -> Settings -> Call Forwarding.',
           ),
         ),
       );
@@ -382,7 +388,6 @@ class _SetupScreenState extends State<SetupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final verified = _numberConfig?.isVerified ?? false;
     final sarvamReady = _sarvamStatus?.ready ?? false;
 
@@ -390,325 +395,664 @@ class _SetupScreenState extends State<SetupScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
+    final (heroBg, heroBorder, heroColor, heroIcon, heroTitle) =
+        verified && sarvamReady
+            ? (
+                AppTheme.successBg,
+                AppTheme.successBorder,
+                AppTheme.successGreen,
+                LucideIcons.checkCircle2,
+                'AI Line & Forwarding Active',
+              )
+            : (_sarvamStatus != null && !sarvamReady)
+                ? (
+                    AppTheme.urgentBg,
+                    AppTheme.urgentBorder,
+                    AppTheme.urgentRed,
+                    LucideIcons.alertCircle,
+                    'AI Line Not Deployed on Sarvam Yet',
+                  )
+                : (
+                    AppTheme.amberBg,
+                    AppTheme.amberBorder,
+                    AppTheme.spamAmber,
+                    LucideIcons.clock,
+                    'Forwarding Not Verified Yet',
+                  );
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Call Forwarding Setup'),
         actions: [
-          IconButton(
+          AppHeaderIconButton(
+            icon: LucideIcons.refreshCw,
             tooltip: 'Check status now',
-            onPressed: _checking ? null : _checkStatusNow,
-            icon: _checking
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.refresh_rounded),
+            color: AppTheme.primaryTeal,
+            loading: _checking,
+            onPressed: _checkStatusNow,
           ),
+          const SizedBox(width: 4),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
           if (_loadError != null) ...[
-            Card(
-              color: Colors.red.shade50,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: BorderSide(color: Colors.red.shade200),
-              ),
-              child: ListTile(
-                leading: Icon(Icons.cloud_off_rounded, color: Colors.red.shade700),
-                title: const Text(
-                  'Could not sync saved setup',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                subtitle: Text(_loadError!),
-                trailing: TextButton(
-                  onPressed: _loadInitial,
-                  child: const Text('Retry'),
-                ),
+            AppCard(
+              color: AppTheme.urgentBg,
+              borderColor: AppTheme.urgentBorder,
+              child: Row(
+                children: [
+                  const AppIconBadge(
+                    icon: LucideIcons.alertCircle,
+                    color: AppTheme.urgentRed,
+                    backgroundColor: Colors.white,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Could not sync saved setup',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _loadError!,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: AppTheme.inkSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _loadInitial,
+                    child: const Text('Retry'),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 12),
           ],
 
-          // Instant Live Status Overview (Sarvam Line + Forwarding)
-          Card(
-            color: verified && sarvamReady
-                ? Colors.green.shade50
-                : (_sarvamStatus != null && !sarvamReady)
-                    ? Colors.red.shade50
-                    : Colors.amber.shade50,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(
-                color: verified && sarvamReady
-                    ? Colors.green.shade300
-                    : (_sarvamStatus != null && !sarvamReady)
-                        ? Colors.red.shade300
-                        : Colors.amber.shade300,
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        verified && sarvamReady
-                            ? Icons.verified_rounded
-                            : (_sarvamStatus != null && !sarvamReady)
-                                ? Icons.error_outline_rounded
-                                : Icons.pending_actions_rounded,
-                        color: verified && sarvamReady
-                            ? Colors.green.shade800
-                            : (_sarvamStatus != null && !sarvamReady)
-                                ? Colors.red.shade800
-                                : Colors.amber.shade900,
-                        size: 26,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          verified && sarvamReady
-                              ? 'AI Line & Forwarding Active'
-                              : (_sarvamStatus != null && !sarvamReady)
-                                  ? 'AI Line Not Deployed on Sarvam Yet'
-                                  : 'Forwarding Not Verified Yet',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15,
-                          ),
+          // Hero Status Overview Card
+          AppCard(
+            color: heroBg,
+            borderColor: heroBorder,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    AppIconBadge(
+                      icon: heroIcon,
+                      color: heroColor,
+                      backgroundColor: Colors.white,
+                      size: 42,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        heroTitle,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15.5,
                         ),
                       ),
-                      TextButton(
-                        onPressed: _checking ? null : _checkStatusNow,
-                        child: Text(_checking ? 'Checking...' : 'Check Now'),
+                    ),
+                    FilledButton.tonal(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 36),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 6,
+                        ),
+                        backgroundColor: Colors.white,
+                        foregroundColor: heroColor,
                       ),
-                    ],
+                      onPressed: _checking ? null : _checkStatusNow,
+                      child: Text(_checking ? 'Checking...' : 'Check Now'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    StatusPill(
+                      icon: sarvamReady
+                          ? LucideIcons.checkCircle2
+                          : LucideIcons.alertCircle,
+                      color: _sarvamStatus == null
+                          ? AppTheme.inkMuted
+                          : sarvamReady
+                              ? AppTheme.successGreen
+                              : AppTheme.urgentRed,
+                      backgroundColor: Colors.white,
+                      borderColor: heroBorder,
+                      label: _sarvamStatus == null
+                          ? 'Sarvam Line: Unknown'
+                          : sarvamReady
+                              ? 'Sarvam Line: ACTIVE (v${_sarvamStatus!.appVersion})'
+                              : 'Sarvam Line: NOT DEPLOYED',
+                    ),
+                    StatusPill(
+                      icon: verified
+                          ? LucideIcons.shieldCheck
+                          : LucideIcons.clock,
+                      color: verified
+                          ? AppTheme.successGreen
+                          : AppTheme.spamAmber,
+                      backgroundColor: Colors.white,
+                      borderColor: heroBorder,
+                      label: verified
+                          ? 'SIM Forwarding: VERIFIED'
+                          : 'SIM Forwarding: NOT VERIFIED',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  (_sarvamStatus != null && !sarvamReady)
+                      ? 'Calls to $_effectiveAiNumber say "Customer is busy" until an Inbound Deployment is active on Sarvam.'
+                      : verified && _numberConfig?.forwardingVerifiedAt != null
+                          ? 'Verified on ${DateFormat('dd MMM, h:mm a').format(_numberConfig!.forwardingVerifiedAt!.toLocal())}.'
+                          : 'Copy $_effectiveAiNumber, enable conditional forwarding in Call Settings, and test once from another phone.',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppTheme.inkSecondary,
+                    height: 1.4,
                   ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: [
-                      Chip(
-                        visualDensity: VisualDensity.compact,
-                        avatar: Icon(
-                          sarvamReady
-                              ? Icons.check_circle_rounded
-                              : Icons.cancel_rounded,
-                          size: 16,
-                          color: sarvamReady
-                              ? Colors.green.shade700
-                              : Colors.red.shade700,
-                        ),
-                        label: Text(
-                          _sarvamStatus == null
-                              ? 'Sarvam Line: Unknown'
-                              : sarvamReady
-                                  ? 'Sarvam Line: ACTIVE (v${_sarvamStatus!.appVersion})'
-                                  : 'Sarvam Line: NOT DEPLOYED',
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                      ),
-                      Chip(
-                        visualDensity: VisualDensity.compact,
-                        avatar: Icon(
-                          verified
-                              ? Icons.check_circle_rounded
-                              : Icons.schedule_rounded,
-                          size: 16,
-                          color: verified
-                              ? Colors.green.shade700
-                              : Colors.amber.shade900,
-                        ),
-                        label: Text(
-                          verified
-                              ? 'SIM Forwarding: VERIFIED'
-                              : 'SIM Forwarding: NOT VERIFIED',
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    (_sarvamStatus != null && !sarvamReady)
-                        ? 'Calls to $_effectiveAiNumber fail as "Customer is busy" until an Inbound Deployment is active on Sarvam. Activate below or in indus.sarvam.ai.'
-                        : verified && _numberConfig?.forwardingVerifiedAt != null
-                            ? 'Verified on ${DateFormat('dd MMM, h:mm a').format(_numberConfig!.forwardingVerifiedAt!.toLocal())}.'
-                            : 'Copy $_effectiveAiNumber, enable conditional forwarding in Call Settings, and tap Test My Setup.',
-                    style: TextStyle(fontSize: 13, color: Colors.grey.shade800),
-                  ),
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      side: BorderSide(color: heroBorder),
+                    ),
                     onPressed: _dialAiDirectly,
-                    icon: const Icon(Icons.call_outlined, size: 18),
+                    icon: const Icon(LucideIcons.phoneCall, size: 17),
                     label: Text('Dial $_effectiveAiNumber Directly to Test AI'),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
 
           if (_showActivateSarvam || (_sarvamStatus != null && !sarvamReady)) ...[
             const SizedBox(height: 12),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            'Activate AI Line on Sarvam (24/7)',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 15,
-                            ),
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const AppIconBadge(
+                        icon: LucideIcons.radio,
+                        color: AppTheme.brandBlue,
+                        size: 36,
+                        iconSize: 17,
+                      ),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Text(
+                          'Activate AI Line on Sarvam (24/7)',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
                           ),
                         ),
-                        if (sarvamReady)
-                          IconButton(
-                            onPressed: () =>
-                                setState(() => _showActivateSarvam = false),
-                            icon: const Icon(Icons.close_rounded, size: 18),
-                          ),
-                      ],
+                      ),
+                      if (sarvamReady)
+                        IconButton(
+                          onPressed: () =>
+                              setState(() => _showActivateSarvam = false),
+                          icon: const Icon(LucideIcons.x, size: 18),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Enter your Sarvam Vobiz connection ID and committed Telugu Agent version.',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: AppTheme.inkMuted,
                     ),
-                    const SizedBox(height: 6),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _connectionIdCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Sarvam Vobiz Connection ID',
+                      hintText: 'e.g. Sarvam-Vo-xxxxxxxx-xxxx',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _appVersionCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Committed Agent Version',
+                      hintText: '3',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed:
+                          _activatingSarvam ? null : _activateSarvamDeployment,
+                      icon: const Icon(LucideIcons.sparkles, size: 18),
+                      label: Text(
+                        _activatingSarvam
+                            ? 'Activating...'
+                            : 'Activate $_effectiveAiNumber on Sarvam',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+
+          const SizedBox(height: 14),
+
+          // Step 1: AI Assistant Number + SIM Details
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    StepNumberBadge(step: 1, color: AppTheme.primaryTeal),
+                    SizedBox(width: 10),
                     Text(
-                      'Copy your connection_id from indus.sarvam.ai → Deploy → Phone Numbers → Sarvam Vobiz, and enter your committed Telugu Agent Version.',
-                      style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _connectionIdCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Sarvam Vobiz Connection ID',
-                        hintText: 'e.g. Sarvam-Vo-xxxxxxxx-xxxx',
+                      'Your AI Assistant Number',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: _appVersionCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Committed Agent Version',
-                        hintText: '3',
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.tealBg,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: AppTheme.tealBorder),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Forward missed calls to:',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.primaryTeal,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            SelectableText(
+                              _effectiveAiNumber,
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.2,
+                                color: AppTheme.ink,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
+                      const SizedBox(width: 8),
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 42),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                        ),
+                        onPressed: _copyAiNumber,
+                        icon: const Icon(LucideIcons.copy, size: 16),
+                        label: const Text('Copy'),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _ownNumberCtrl,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                    labelText: 'Your Personal SIM Number',
+                    hintText: '+9198XXXXXXXX',
+                    prefixIcon: Icon(LucideIcons.phone, size: 18),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  key: ValueKey('carrier-$_carrier'),
+                  initialValue: _carrier,
+                  decoration: const InputDecoration(
+                    labelText: 'SIM Carrier',
+                    prefixIcon: Icon(LucideIcons.radio, size: 18),
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 'jio', child: Text('Reliance Jio')),
+                    DropdownMenuItem(
+                      value: 'airtel',
+                      child: Text('Bharti Airtel'),
                     ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed:
-                            _activatingSarvam ? null : _activateSarvamDeployment,
-                        icon: const Icon(Icons.rocket_launch_rounded),
-                        label: Text(
-                          _activatingSarvam
-                              ? 'Activating...'
-                              : 'Activate $_effectiveAiNumber on Sarvam',
+                    DropdownMenuItem(
+                      value: 'vi',
+                      child: Text('Vi (Vodafone Idea)'),
+                    ),
+                    DropdownMenuItem(value: 'bsnl', child: Text('BSNL')),
+                    DropdownMenuItem(value: 'other', child: Text('Other')),
+                  ],
+                  onChanged: (v) =>
+                      setState(() => _carrier = normalizeCarrier(v)),
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _saving ? null : _saveNumbers,
+                    child: Text(_saving ? 'Saving...' : 'Save SIM Details'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 14),
+
+          // Step 2: Conditional Call Forwarding Checklist
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    StepNumberBadge(step: 2, color: AppTheme.brandBlue),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Enable Conditional Forwarding',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
                         ),
                       ),
                     ),
                   ],
                 ),
-              ),
-            ),
-          ],
-
-          const SizedBox(height: 16),
-
-          // Step 1: Ready AI Number + Personal SIM
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    '1. Your AI Assistant Number',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                const SizedBox(height: 10),
+                Text(
+                  'Paste $_effectiveAiNumber with +91 in Android Call Settings:',
+                  style: const TextStyle(
+                    color: AppTheme.inkSecondary,
+                    fontSize: 13.5,
                   ),
-                  const SizedBox(height: 10),
+                ),
+                const SizedBox(height: 12),
+                const _ForwardingRuleRow(
+                  label: 'When busy',
+                  badge: 'ON',
+                  isOn: true,
+                ),
+                const SizedBox(height: 8),
+                const _ForwardingRuleRow(
+                  label: 'When unanswered',
+                  badge: 'ON',
+                  isOn: true,
+                ),
+                const SizedBox(height: 8),
+                const _ForwardingRuleRow(
+                  label: 'When unreachable',
+                  badge: 'ON',
+                  isOn: true,
+                ),
+                const SizedBox(height: 8),
+                const _ForwardingRuleRow(
+                  label: 'Always forward',
+                  badge: 'KEEP OFF',
+                  isOn: false,
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppTheme.brandBlueBg,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppTheme.brandBlueBorder),
+                  ),
+                  child: Text(
+                    ForwardingService.carrierMenuHint(_carrier),
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      height: 1.4,
+                      color: AppTheme.ink,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _copyAiNumber,
+                        icon: const Icon(LucideIcons.copy, size: 16),
+                        label: const Text('Copy +91'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppTheme.brandBlue,
+                        ),
+                        onPressed: _openCallSettings,
+                        icon: const Icon(LucideIcons.slidersHorizontal, size: 16),
+                        label: const Text('Open Call Settings'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  shape: const Border(),
+                  title: const Text(
+                    'Phone Brand Menu Guide',
+                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                  ),
+                  children: const [
+                    Padding(
+                      padding: EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        '• Pixel / Nothing: Phone -> 3-dots -> Settings -> Calling accounts -> SIM -> Call forwarding.\n'
+                        '• Samsung: Phone -> 3-dots -> Settings -> Supplementary services -> Call forwarding.\n'
+                        '• Xiaomi / Redmi / POCO: Phone -> Settings -> Call forwarding settings -> SIM -> Voice.\n'
+                        '• OnePlus / Oppo / Realme: Phone -> Settings -> Carrier call settings -> Call forwarding.',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: AppTheme.inkSecondary,
+                          height: 1.45,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 14),
+
+          // Step 3: Live Verification Test
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    StepNumberBadge(step: 3, color: AppTheme.violet),
+                    SizedBox(width: 10),
+                    Text(
+                      'Test Forwarding Live',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Tap Test My Setup below, then call your personal SIM from a second phone and decline or let it ring out.',
+                  style: TextStyle(
+                    color: AppTheme.inkSecondary,
+                    fontSize: 13.5,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (_testNotice != null) ...[
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(13),
                     decoration: BoxDecoration(
-                      color: cs.primaryContainer.withValues(alpha: 0.45),
-                      borderRadius: BorderRadius.circular(12),
+                      color: verified ? AppTheme.successBg : AppTheme.amberBg,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: verified
+                            ? AppTheme.successBorder
+                            : AppTheme.amberBorder,
+                      ),
                     ),
-                    child: Row(
+                    child: Text(
+                      _testNotice!,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: verified
+                            ? AppTheme.successGreen
+                            : AppTheme.spamAmber,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                if (_testing) ...[
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppTheme.brandBlueBg,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppTheme.brandBlueBorder),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Forward missed calls to:',
-                                style: TextStyle(fontSize: 12),
+                        Row(
+                          children: [
+                            const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: AppTheme.brandBlue,
                               ),
-                              const SizedBox(height: 2),
-                              SelectableText(
-                                _effectiveAiNumber,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                'Listening for forwarded call... (${_testSecondsLeft}s left)',
                                 style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.4,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.brandBlue,
                                 ),
                               ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        FilledButton.tonalIcon(
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(0, 40),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 10,
                             ),
-                          ),
-                          onPressed: _copyAiNumber,
-                          icon: const Icon(Icons.copy_rounded, size: 18),
-                          label: const Text('Copy'),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            TextButton(
+                              onPressed: _checkStatusNow,
+                              child: const Text('Check Now'),
+                            ),
+                            TextButton(
+                              onPressed: () => _stopTesting(),
+                              child: const Text('Stop'),
+                            ),
+                          ],
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(height: 12),
-                  TextField(
-                    controller: _ownNumberCtrl,
-                    keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                      labelText: 'Your Personal SIM Number (optional)',
-                      hintText: '+9198XXXXXXXX',
+                ],
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: verified
+                          ? AppTheme.successGreen
+                          : AppTheme.violet,
+                    ),
+                    onPressed: _testing ? null : _startVerificationTest,
+                    icon: const Icon(LucideIcons.shieldCheck, size: 18),
+                    label: Text(
+                      _testing
+                          ? 'Checking (${_testSecondsLeft}s)...'
+                          : (verified ? 'Re-test Forwarding' : 'Test My Setup'),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    key: ValueKey('carrier-$_carrier'),
-                    initialValue: _carrier,
-                    decoration: const InputDecoration(labelText: 'SIM Carrier'),
-                    items: const [
-                      DropdownMenuItem(value: 'jio', child: Text('Reliance Jio')),
-                      DropdownMenuItem(value: 'airtel', child: Text('Bharti Airtel')),
-                      DropdownMenuItem(value: 'vi', child: Text('Vi (Vodafone Idea)')),
-                      DropdownMenuItem(value: 'bsnl', child: Text('BSNL')),
-                      DropdownMenuItem(value: 'other', child: Text('Other')),
-                    ],
-                    onChanged: (v) => setState(() => _carrier = normalizeCarrier(v)),
-                  ),
-                  Wrap(
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 14),
+
+          // Quiet Advanced Controls tucked out of the way
+          AppCard(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              shape: const Border(),
+              title: const Text(
+                'Advanced Line Options',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.inkMuted,
+                ),
+              ),
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Wrap(
                     spacing: 8,
                     children: [
                       TextButton(
@@ -729,214 +1073,74 @@ class _SetupScreenState extends State<SetupScreen> {
                         ),
                     ],
                   ),
-                  if (_showCustomAiNumber) ...[
-                    TextField(
-                      controller: _aiNumberCtrl,
-                      keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(
-                        labelText: 'Custom AI Number',
-                        hintText: '+917965865618',
-                      ),
+                ),
+                if (_showCustomAiNumber) ...[
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: _aiNumberCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'Custom AI Number',
+                      hintText: '+917965865618',
                     ),
-                    const SizedBox(height: 12),
-                  ],
+                  ),
+                  const SizedBox(height: 10),
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
                       onPressed: _saving ? null : _saveNumbers,
-                      child: Text(_saving ? 'Saving...' : 'Save SIM Details'),
+                      child: const Text('Save Custom AI Number'),
                     ),
                   ),
                 ],
-              ),
+                const SizedBox(height: 8),
+              ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
 
-          const SizedBox(height: 16),
+class _ForwardingRuleRow extends StatelessWidget {
+  const _ForwardingRuleRow({
+    required this.label,
+    required this.badge,
+    required this.isOn,
+  });
 
-          // Step 2: Android Call Forwarding Settings
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    '2. Enable Conditional Forwarding',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Paste $_effectiveAiNumber with +91 in front (079/080 landline numbers may fail without +91). DoT suspended *401# USSD codes in April 2024, so configure it in Android Call Settings:',
-                    style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
-                  ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    '• When busy → ON (+91...)\n'
-                    '• When unanswered → ON (+91...)\n'
-                    '• When unreachable → ON (+91...)\n'
-                    '• Always forward → Keep OFF (so your phone rings normally first!)',
-                    style: TextStyle(height: 1.45, fontWeight: FontWeight.w500),
-                  ),
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: cs.primaryContainer.withValues(alpha: 0.45),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      ForwardingService.carrierMenuHint(_carrier),
-                      style: const TextStyle(fontSize: 12.5, height: 1.35),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: _copyAiNumber,
-                          icon: const Icon(Icons.copy_rounded),
-                          label: const Text('Copy +91'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: _openCallSettings,
-                          icon: const Icon(Icons.settings_phone_rounded),
-                          label: const Text('Open Call Settings'),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  ExpansionTile(
-                    tilePadding: EdgeInsets.zero,
-                    title: const Text(
-                      'Device Menu Guide (Xiaomi / Samsung / OnePlus / Pixel)',
-                      style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
-                    ),
-                    children: [
-                      Text(
-                        '• Pixel / Nothing (Google Phone): Phone → 3-dots → Settings → Calling accounts → Select SIM → Call forwarding.\n'
-                        '• Samsung (One UI): Phone → 3-dots → Settings → Supplementary services → Call forwarding.\n'
-                        '• Xiaomi / Redmi / POCO: Phone → Settings → Call forwarding settings → Select SIM → Voice.\n'
-                        '• OnePlus / Oppo / Realme: Phone → Settings → Carrier call settings → Call forwarding.',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: Colors.grey.shade700,
-                          height: 1.4,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+  final String label;
+  final String badge;
+  final bool isOn;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = isOn ? AppTheme.successGreen : AppTheme.urgentRed;
+    final bg = isOn ? AppTheme.successBg : AppTheme.urgentBg;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.borderLight),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            isOn ? LucideIcons.checkCircle2 : LucideIcons.phoneOff,
+            size: 16,
+            color: color,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
             ),
           ),
-
-          const SizedBox(height: 16),
-
-          // Step 3: Live Test Handshake (fast 2s poll + 45s timeout)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    '3. Test My Setup',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Tap Test My Setup, then dial your own personal SIM number from another phone and decline or ignore it.',
-                    style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
-                  ),
-                  const SizedBox(height: 12),
-                  if (_testNotice != null) ...[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: verified ? Colors.green.shade50 : Colors.orange.shade50,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: verified ? Colors.green.shade200 : Colors.orange.shade300,
-                        ),
-                      ),
-                      child: Text(
-                        _testNotice!,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: verified ? Colors.green.shade900 : Colors.orange.shade900,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  if (_testing) ...[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.blue.shade50,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.blue.shade200),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  'Listening for forwarded call... (${_testSecondsLeft}s left)',
-                                  style: const TextStyle(fontWeight: FontWeight.w600),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              TextButton(
-                                onPressed: _checkStatusNow,
-                                child: const Text('Check Now'),
-                              ),
-                              TextButton(
-                                onPressed: () => _stopTesting(),
-                                child: const Text('Stop'),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: _testing ? null : _startVerificationTest,
-                      icon: const Icon(Icons.network_check_rounded),
-                      label: Text(
-                        _testing
-                            ? 'Checking (${_testSecondsLeft}s)...'
-                            : (verified ? 'Re-test Forwarding' : 'Test My Setup'),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+          StatusPill(label: badge, color: color, backgroundColor: bg),
         ],
       ),
     );

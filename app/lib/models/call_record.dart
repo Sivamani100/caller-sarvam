@@ -84,8 +84,15 @@ class CallRecord {
   bool get isInProgress => source == 'urgent_tool' && endTime == null;
 
   String get displayTitle {
-    if (callerName != null && callerName!.trim().isNotEmpty) {
-      return callerName!.trim();
+    final cleaned = callerName?.trim() ?? '';
+    final lower = cleaned.toLowerCase();
+    if (cleaned.isNotEmpty &&
+        lower != 'unknown' &&
+        lower != 'none' &&
+        lower != 'n/a' &&
+        lower != 'null' &&
+        lower != 'anonymous') {
+      return cleaned;
     }
     return PhoneUtils.formatDisplay(callerNumber);
   }

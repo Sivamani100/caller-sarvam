@@ -56,10 +56,11 @@ class AuthService {
   }
 
   Future<void> signInWithGoogle() async {
-    if (AppConfig.googleWebClientId.trim().isNotEmpty) {
+    final configuredWebId = AppConfig.googleWebClientId.trim();
+    try {
       if (!_googleInitialized) {
         await GoogleSignIn.instance.initialize(
-          serverClientId: AppConfig.googleWebClientId.trim(),
+          serverClientId: configuredWebId.isNotEmpty ? configuredWebId : null,
         );
         _googleInitialized = true;
       }
@@ -67,17 +68,21 @@ class AuthService {
       if (GoogleSignIn.instance.supportsAuthenticate()) {
         final account = await GoogleSignIn.instance.authenticate();
         final idToken = account.authentication.idToken;
-        if (idToken == null || idToken.isEmpty) {
-          throw const AuthException(
-            'Google Sign-In did not return an ID token. Check GOOGLE_WEB_CLIENT_ID.',
+        if (idToken != null && idToken.isNotEmpty) {
+          await _client.auth.signInWithIdToken(
+            provider: OAuthProvider.google,
+            idToken: idToken,
           );
+          return;
         }
-        await _client.auth.signInWithIdToken(
-          provider: OAuthProvider.google,
-          idToken: idToken,
-        );
-        return;
       }
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled) {
+        throw const AuthException('Google sign-in was cancelled.');
+      }
+      // Fall through to Supabase browser OAuth if native Credential Manager needs Web Client ID
+    } catch (_) {
+      // Fall through to Supabase browser OAuth
     }
 
     await _client.auth.signInWithOAuth(

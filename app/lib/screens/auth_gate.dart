@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/theme.dart';
 import '../models/user_profile.dart';
 import '../services/assistant_repository.dart';
 import '../services/auth_service.dart';
 import '../services/call_repository.dart';
 import '../services/outbound_repository.dart';
 import '../services/push_service.dart';
+import '../widgets/ui_kit.dart';
 import 'login_screen.dart';
 import 'main_shell.dart';
 
@@ -142,62 +145,160 @@ class _DpdpConsentScreenState extends State<_DpdpConsentScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Privacy & Call Recording Notice'),
+        title: const Text('Privacy & Call Notice'),
         actions: [
-          TextButton(
-            onPressed: _saving ? null : widget.onSignOut,
-            child: const Text('Sign out'),
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: TextButton.icon(
+              onPressed: _saving ? null : widget.onSignOut,
+              icon: const Icon(LucideIcons.logOut, size: 16),
+              label: const Text('Sign out'),
+            ),
           ),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AppCard(
+                color: AppTheme.tealBg,
+                borderColor: AppTheme.tealBorder,
+                child: Row(
                   children: [
-                    Text(
-                      'Before you start forwarding calls',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                    const AppIconBadge(
+                      icon: LucideIcons.shieldCheck,
+                      color: AppTheme.primaryTeal,
+                      backgroundColor: Colors.white,
+                      size: 46,
                     ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      '• Every caller hears an opening announcement in Telugu stating this is your AI assistant and that the call is recorded.\n\n'
-                      '• Audio, transcripts, and caller details are processed by Sarvam AI Voice Agents and stored in your private Supabase account (protected by row-level security).\n\n'
-                      '• Never place OTPs, PINs, passwords, or private bank details in your Allowed Info.\n\n'
-                      '• Under India’s DPDP framework, you can delete individual calls or erase your entire account anytime from Settings.',
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Before you start forwarding calls',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Transparent disclosure & user control',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
-            CheckboxListTile(
-              value: _checked,
-              onChanged: (v) => setState(() => _checked = v ?? false),
-              contentPadding: EdgeInsets.zero,
-              title: const Text(
-                'I understand and consent to AI call screening, recording disclosure, and summary storage.',
+              const SizedBox(height: 14),
+              const AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _ConsentPoint(
+                      icon: LucideIcons.mic,
+                      color: AppTheme.primaryTeal,
+                      text:
+                          'Every caller hears an opening announcement in Telugu stating this is your AI assistant and that the call is recorded.',
+                    ),
+                    SizedBox(height: 14),
+                    _ConsentPoint(
+                      icon: LucideIcons.shieldCheck,
+                      color: AppTheme.brandBlue,
+                      text:
+                          'Audio, transcripts, and caller details are processed by Sarvam AI Voice Agents and stored privately in your account.',
+                    ),
+                    SizedBox(height: 14),
+                    _ConsentPoint(
+                      icon: LucideIcons.alertCircle,
+                      color: AppTheme.spamAmber,
+                      text:
+                          'Never place OTPs, PINs, passwords, or private bank details in your Allowed Info.',
+                    ),
+                    SizedBox(height: 14),
+                    _ConsentPoint(
+                      icon: LucideIcons.trash2,
+                      color: AppTheme.urgentRed,
+                      text:
+                          'You can delete individual calls or erase your entire account anytime from Settings.',
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const Spacer(),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: (!_checked || _saving) ? null : _submit,
-                child: Text(_saving ? 'Saving...' : 'Accept & Continue'),
+              const SizedBox(height: 16),
+              AppCard(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                radius: 20,
+                onTap: () => setState(() => _checked = !_checked),
+                child: Row(
+                  children: [
+                    Checkbox(
+                      value: _checked,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      onChanged: (v) => setState(() => _checked = v ?? false),
+                    ),
+                    const SizedBox(width: 6),
+                    const Expanded(
+                      child: Text(
+                        'I understand and consent to AI call screening, recording disclosure, and summary storage.',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13.5,
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+              const Spacer(),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: (!_checked || _saving) ? null : _submit,
+                  icon: const Icon(LucideIcons.checkCircle2, size: 18),
+                  label: Text(_saving ? 'Saving...' : 'Accept & Continue'),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+class _ConsentPoint extends StatelessWidget {
+  const _ConsentPoint({
+    required this.icon,
+    required this.color,
+    required this.text,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppIconBadge(icon: icon, color: color, size: 34, iconSize: 17, radius: 11),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(fontSize: 13.5, height: 1.4),
+          ),
+        ),
+      ],
     );
   }
 }

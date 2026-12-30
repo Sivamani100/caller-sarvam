@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/app_config.dart';
+import '../core/theme.dart';
 import '../services/auth_service.dart';
+import '../widgets/ui_kit.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, required this.authService});
@@ -54,8 +57,7 @@ class _LoginScreenState extends State<LoginScreen> {
           setState(() {
             _awaitingEmailConfirmation = true;
             _info =
-                'Account created! Check ${_emailCtrl.text.trim()} to confirm your email, then sign in. '
-                '(Tip: turning off "Confirm email" in Supabase Auth allows instant signups.)';
+                'Account created! Check ${_emailCtrl.text.trim()} to confirm your email, then sign in.';
           });
         }
       } else {
@@ -100,7 +102,9 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _forgotPassword() async {
     final email = _emailCtrl.text.trim();
     if (email.isEmpty || !email.contains('@')) {
-      setState(() => _error = 'Enter your email address first to reset your password.');
+      setState(
+        () => _error = 'Enter your email address first to reset your password.',
+      );
       return;
     }
 
@@ -146,239 +150,287 @@ class _LoginScreenState extends State<LoginScreen> {
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
           child: Form(
             key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(18),
-                      child: Image.asset(
-                        'assets/images/app_logo.png',
-                        width: 60,
-                        height: 60,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Telugu AI Call Assistant',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
-                                ?.copyWith(fontWeight: FontWeight.w800),
-                          ),
-                          Text(
-                            'Keep your SIM · 5-second summaries',
-                            style: TextStyle(
-                              color: Colors.grey.shade600,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(value: false, label: Text('Sign In')),
-                    ButtonSegment(value: true, label: Text('Create Account')),
-                  ],
-                  selected: {_isSignUp},
-                  onSelectionChanged: _loading
-                      ? null
-                      : (s) => setState(() {
-                            _isSignUp = s.first;
-                            _error = null;
-                            _info = null;
-                            _awaitingEmailConfirmation = false;
-                          }),
-                ),
-                const SizedBox(height: 18),
-                if (_isSignUp) ...[
-                  TextFormField(
-                    controller: _nameCtrl,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(
-                      labelText: 'Your Name (spoken by AI)',
-                      hintText: 'Siva',
-                      prefixIcon: Icon(Icons.person_outline_rounded),
-                    ),
-                    validator: (v) {
-                      if (_isSignUp && (v == null || v.trim().isEmpty)) {
-                        return 'Enter your display name';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                TextFormField(
-                  controller: _emailCtrl,
-                  keyboardType: TextInputType.emailAddress,
-                  autocorrect: false,
-                  decoration: const InputDecoration(
-                    labelText: 'Email',
-                    hintText: 'you@example.com',
-                    prefixIcon: Icon(Icons.email_outlined),
-                  ),
-                  validator: (v) {
-                    if (v == null || !v.contains('@') || !v.contains('.')) {
-                      return 'Enter a valid email address';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _passwordCtrl,
-                  obscureText: _obscurePassword,
-                  decoration: InputDecoration(
-                    labelText: 'Password',
-                    prefixIcon: const Icon(Icons.lock_outline_rounded),
-                    suffixIcon: IconButton(
-                      onPressed: () =>
-                          setState(() => _obscurePassword = !_obscurePassword),
-                      icon: Icon(
-                        _obscurePassword
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
-                      ),
-                    ),
-                  ),
-                  validator: (v) {
-                    if (v == null || v.length < 6) {
-                      return 'Password must be at least 6 characters';
-                    }
-                    return null;
-                  },
-                ),
-                if (!_isSignUp)
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: _loading ? null : _forgotPassword,
-                      child: const Text('Forgot password?'),
-                    ),
-                  )
-                else
-                  const SizedBox(height: 14),
-                if (_error != null) ...[
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.red.shade50,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.red.shade200),
-                    ),
-                    child: Text(
-                      _error!,
-                      style: TextStyle(color: Colors.red.shade900, fontSize: 13),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                if (_info != null) ...[
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.teal.shade50,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.teal.shade200),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _info!,
-                          style: TextStyle(
-                            color: Colors.teal.shade900,
-                            fontSize: 13,
-                          ),
-                        ),
-                        if (_awaitingEmailConfirmation)
-                          TextButton(
-                            onPressed: _loading ? null : _resendConfirmation,
-                            child: const Text('Resend confirmation email'),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: _loading ? null : _submitEmailAuth,
-                    child: _loading
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : Text(_isSignUp ? 'Create Account' : 'Sign In'),
-                  ),
-                ),
-                if (AppConfig.enableGoogleSignIn) ...[
-                  const SizedBox(height: 14),
-                  Row(
+                AppCard(
+                  color: AppTheme.tealBg,
+                  borderColor: AppTheme.tealBorder,
+                  child: Row(
                     children: [
-                      const Expanded(child: Divider()),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        child: Text(
-                          'OR',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey.shade600,
-                          ),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(18),
+                        child: Image.asset(
+                          'assets/images/app_logo.png',
+                          width: 58,
+                          height: 58,
+                          fit: BoxFit.cover,
                         ),
                       ),
-                      const Expanded(child: Divider()),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Telugu AI Call Assistant',
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            const SizedBox(height: 4),
+                            const StatusPill(
+                              label: 'Keep your SIM · 5s summaries',
+                              color: AppTheme.primaryTeal,
+                              backgroundColor: Colors.white,
+                              borderColor: AppTheme.tealBorder,
+                              showDot: true,
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: _loading ? null : _handleGoogleSignIn,
-                      icon: const Icon(Icons.login_rounded),
-                      label: const Text('Continue with Google'),
-                    ),
+                ),
+                const SizedBox(height: 18),
+                AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      PillToggleBar<bool>(
+                        options: const [
+                          PillToggleOption(
+                            value: false,
+                            label: 'Sign In',
+                            accentColor: AppTheme.primaryTeal,
+                          ),
+                          PillToggleOption(
+                            value: true,
+                            label: 'Create Account',
+                            accentColor: AppTheme.brandBlue,
+                          ),
+                        ],
+                        selected: _isSignUp,
+                        onChanged: _loading
+                            ? null
+                            : (next) => setState(() {
+                                  _isSignUp = next;
+                                  _error = null;
+                                  _info = null;
+                                  _awaitingEmailConfirmation = false;
+                                }),
+                      ),
+                      const SizedBox(height: 18),
+                      if (_isSignUp) ...[
+                        TextFormField(
+                          controller: _nameCtrl,
+                          textCapitalization: TextCapitalization.words,
+                          decoration: const InputDecoration(
+                            labelText: 'Your Name (spoken by AI)',
+                            hintText: 'Siva',
+                            prefixIcon: Icon(LucideIcons.user, size: 18),
+                          ),
+                          validator: (v) {
+                            if (_isSignUp && (v == null || v.trim().isEmpty)) {
+                              return 'Enter your display name';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      TextFormField(
+                        controller: _emailCtrl,
+                        keyboardType: TextInputType.emailAddress,
+                        autocorrect: false,
+                        decoration: const InputDecoration(
+                          labelText: 'Email',
+                          hintText: 'you@example.com',
+                          prefixIcon: Icon(LucideIcons.mail, size: 18),
+                        ),
+                        validator: (v) {
+                          if (v == null || !v.contains('@') || !v.contains('.')) {
+                            return 'Enter a valid email address';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _passwordCtrl,
+                        obscureText: _obscurePassword,
+                        decoration: InputDecoration(
+                          labelText: 'Password',
+                          prefixIcon: const Icon(LucideIcons.lock, size: 18),
+                          suffixIcon: IconButton(
+                            onPressed: () => setState(
+                              () => _obscurePassword = !_obscurePassword,
+                            ),
+                            icon: Icon(
+                              _obscurePassword
+                                  ? LucideIcons.eye
+                                  : LucideIcons.eyeOff,
+                              size: 18,
+                            ),
+                          ),
+                        ),
+                        validator: (v) {
+                          if (v == null || v.length < 6) {
+                            return 'Password must be at least 6 characters';
+                          }
+                          return null;
+                        },
+                      ),
+                      if (!_isSignUp)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: _loading ? null : _forgotPassword,
+                            child: const Text('Forgot password?'),
+                          ),
+                        )
+                      else
+                        const SizedBox(height: 14),
+                      if (_error != null) ...[
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppTheme.urgentBg,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: AppTheme.urgentBorder),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                LucideIcons.alertCircle,
+                                size: 18,
+                                color: AppTheme.urgentRed,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  _error!,
+                                  style: const TextStyle(
+                                    color: AppTheme.urgentRed,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      if (_info != null) ...[
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppTheme.tealBg,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: AppTheme.tealBorder),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _info!,
+                                style: const TextStyle(
+                                  color: AppTheme.primaryTeal,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              if (_awaitingEmailConfirmation)
+                                TextButton(
+                                  onPressed:
+                                      _loading ? null : _resendConfirmation,
+                                  child: const Text('Resend confirmation email'),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          onPressed: _loading ? null : _submitEmailAuth,
+                          child: _loading
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : Text(_isSignUp ? 'Create Account' : 'Sign In'),
+                        ),
+                      ),
+                      if (AppConfig.enableGoogleSignIn) ...[
+                        const SizedBox(height: 14),
+                        const Row(
+                          children: [
+                            Expanded(child: Divider()),
+                            Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 10),
+                              child: Text(
+                                'OR',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppTheme.inkMuted,
+                                ),
+                              ),
+                            ),
+                            Expanded(child: Divider()),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: _loading ? null : _handleGoogleSignIn,
+                            icon: const Icon(LucideIcons.arrowUpRight, size: 18),
+                            label: const Text('Continue with Google'),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                ],
-                const SizedBox(height: 24),
-                const _FeatureBullet(
-                  icon: Icons.translate_rounded,
-                  title: 'Speaks Telugu & English',
-                  subtitle: 'Handles natural Tenglish like courier, parcel, and gate.',
                 ),
-                const SizedBox(height: 10),
-                const _FeatureBullet(
-                  icon: Icons.notifications_active_rounded,
-                  title: 'Instant Urgent Alerts',
-                  subtitle: 'Buzzes immediately during class if a call is urgent.',
-                ),
-                const SizedBox(height: 10),
-                const _FeatureBullet(
-                  icon: Icons.sim_card_rounded,
-                  title: 'Keep Your Own SIM',
-                  subtitle: 'No call-log, SMS, or contacts permission required.',
+                const SizedBox(height: 18),
+                const AppCard(
+                  child: Column(
+                    children: [
+                      _FeatureBullet(
+                        icon: LucideIcons.languages,
+                        color: AppTheme.primaryTeal,
+                        title: 'Speaks Telugu & English',
+                        subtitle:
+                            'Handles natural Tenglish like courier, parcel, and gate.',
+                      ),
+                      SizedBox(height: 14),
+                      _FeatureBullet(
+                        icon: LucideIcons.bellRing,
+                        color: AppTheme.urgentRed,
+                        title: 'Instant Urgent Alerts',
+                        subtitle:
+                            'Buzzes immediately during class if a call is urgent.',
+                      ),
+                      SizedBox(height: 14),
+                      _FeatureBullet(
+                        icon: LucideIcons.smartphone,
+                        color: AppTheme.brandBlue,
+                        title: 'Keep Your Own SIM',
+                        subtitle:
+                            'No call-log, SMS, or contacts permission required.',
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -392,37 +444,42 @@ class _LoginScreenState extends State<LoginScreen> {
 class _FeatureBullet extends StatelessWidget {
   const _FeatureBullet({
     required this.icon,
+    required this.color,
     required this.title,
     required this.subtitle,
   });
 
   final IconData icon;
+  final Color color;
   final String title;
   final String subtitle;
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: cs.primary.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(icon, size: 18, color: cs.primary),
-        ),
+        AppIconBadge(icon: icon, color: color, size: 38, iconSize: 18),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14.5,
+                ),
+              ),
+              const SizedBox(height: 2),
               Text(
                 subtitle,
-                style: TextStyle(color: Colors.grey.shade700, fontSize: 12.5),
+                style: const TextStyle(
+                  color: AppTheme.inkMuted,
+                  fontSize: 12.5,
+                  height: 1.35,
+                ),
               ),
             ],
           ),

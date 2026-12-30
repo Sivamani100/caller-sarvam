@@ -13,6 +13,7 @@
  *   delete-webhook <webhook_id>
  *   list-deployments
  *   create-deployment <app_id> <app_version> <connection_id> <+917965865618> [webhook_id]
+ *   update-deployment <deployment_id> <app_version>
  *   list-deliveries <deployment_id>
  *   retry-deliveries <deployment_id> <attempt_id...>
  *   list-interactions <app_id> [hours_back=24]
@@ -172,6 +173,23 @@ async function main() {
     return;
   }
 
+  if (command === "update-deployment") {
+    const [deploymentId, appVersionStr] = args;
+    const appVersion = Number(appVersionStr);
+    if (!deploymentId || !Number.isFinite(appVersion) || appVersion < 1) {
+      console.error("Usage: update-deployment <deployment_id> <app_version>");
+      process.exit(1);
+    }
+    const res = await request(
+      `https://apps.sarvam.ai/api/app-authoring/v1/orgs/${orgId}/workspaces/${workspaceId}/deployments/${encodeURIComponent(deploymentId)}`,
+      "PATCH",
+      { app_version: Math.floor(appVersion) },
+    );
+    console.error(`Deployment ${deploymentId} updated to app_version=${Math.floor(appVersion)}.`);
+    console.log(JSON.stringify(res, null, 2));
+    return;
+  }
+
   if (command === "list-deliveries") {
     const [deploymentId] = args;
     if (!deploymentId) {
@@ -258,7 +276,7 @@ async function main() {
   }
 
   console.error(
-    "Unknown command. Use: create-secret | create-webhook | list-webhooks | delete-webhook | list-deployments | create-deployment | list-deliveries | retry-deliveries | list-interactions | create-outbound",
+    "Unknown command. Use: create-secret | create-webhook | list-webhooks | delete-webhook | list-deployments | update-deployment | create-deployment | list-deliveries | retry-deliveries | list-interactions | create-outbound",
   );
   process.exit(1);
 }

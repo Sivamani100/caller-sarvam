@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../core/phone_utils.dart';
 import '../core/theme.dart';
@@ -10,6 +11,7 @@ import '../models/call_record.dart';
 import '../models/number_config.dart';
 import '../services/assistant_repository.dart';
 import '../services/call_repository.dart';
+import '../widgets/ui_kit.dart';
 import 'call_details_screen.dart';
 
 enum _CallFilter { all, urgent, spam }
@@ -20,11 +22,13 @@ class HomeScreen extends StatefulWidget {
     required this.callRepo,
     required this.assistantRepo,
     required this.onOpenSetup,
+    this.onOpenAssistant,
   });
 
   final CallRepository callRepo;
   final AssistantRepository assistantRepo;
   final VoidCallback onOpenSetup;
+  final VoidCallback? onOpenAssistant;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -84,9 +88,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              count > 0
-                  ? 'Synced $count missed call(s).'
-                  : 'All caught up.',
+              count > 0 ? 'Synced $count missed call(s).' : 'All caught up.',
             ),
           ),
         );
@@ -149,7 +151,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   DropdownMenuItem(value: 1, child: Text('1 hour')),
                   DropdownMenuItem(value: 2, child: Text('2 hours')),
                   DropdownMenuItem(value: 4, child: Text('4 hours')),
-                  DropdownMenuItem(value: null, child: Text('Keep until I clear it')),
+                  DropdownMenuItem(
+                    value: null,
+                    child: Text('Keep until I clear it'),
+                  ),
                 ],
                 onChanged: (v) => setDialogState(() => hours = v),
               ),
@@ -180,7 +185,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final activeStatus = _assistant?.effectiveStatusNote ?? '';
     final expiresAt = _assistant?.statusExpiresAt;
 
@@ -194,13 +198,34 @@ class _HomeScreenState extends State<HomeScreen> {
                 decoration: const InputDecoration(
                   hintText: 'Search name, number, or reason...',
                   border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
                   filled: false,
                   contentPadding: EdgeInsets.zero,
                 ),
               )
-            : const Text('Call Assistant'),
+            : Row(
+                children: [
+                  const Text('Call Assistant'),
+                  if (widget.onOpenAssistant != null) ...[
+                    const SizedBox(width: 10),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: widget.onOpenAssistant,
+                      child: const StatusPill(
+                        label: 'AI Voice',
+                        icon: LucideIcons.bot,
+                        color: AppTheme.violet,
+                        backgroundColor: AppTheme.violetBg,
+                        borderColor: AppTheme.violetBorder,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
         actions: [
-          IconButton(
+          AppHeaderIconButton(
+            icon: _searching ? LucideIcons.x : LucideIcons.search,
             tooltip: _searching ? 'Close search' : 'Search calls',
             onPressed: () {
               setState(() {
@@ -208,26 +233,23 @@ class _HomeScreenState extends State<HomeScreen> {
                 if (!_searching) _searchCtrl.clear();
               });
             },
-            icon: Icon(_searching ? Icons.close_rounded : Icons.search_rounded),
           ),
-          IconButton(
+          AppHeaderIconButton(
+            icon: LucideIcons.checkCheck,
             tooltip: 'Mark all read',
+            color: AppTheme.successGreen,
             onPressed: () async {
               await widget.callRepo.markAllRead();
             },
-            icon: const Icon(Icons.done_all_rounded),
           ),
-          IconButton(
+          AppHeaderIconButton(
+            icon: LucideIcons.refreshCw,
             tooltip: 'Sync missed webhooks',
-            onPressed: _syncing ? null : _syncMissed,
-            icon: _syncing
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.sync_rounded),
+            color: AppTheme.brandBlue,
+            loading: _syncing,
+            onPressed: _syncMissed,
           ),
+          const SizedBox(width: 4),
         ],
       ),
       body: RefreshIndicator(
@@ -249,9 +271,8 @@ class _HomeScreenState extends State<HomeScreen> {
             final estUsageInr = (monthMinutes * 3.90 * 1.18).round();
 
             final query = _searchCtrl.text.trim().toLowerCase();
-            final urgentCalls = allCalls
-                .where((c) => c.isUrgent)
-                .toList(growable: false);
+            final urgentCalls =
+                allCalls.where((c) => c.isUrgent).toList(growable: false);
             final visibleCalls = allCalls.where((c) {
               final matchesFilter = switch (_filter) {
                 _CallFilter.urgent => c.isUrgent,
@@ -287,162 +308,207 @@ class _HomeScreenState extends State<HomeScreen> {
                 .toList(growable: false);
 
             return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
               children: [
-                if (_numberConfig == null || !_numberConfig!.isVerified)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Card(
-                      color: Colors.amber.shade50,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        side: BorderSide(color: Colors.amber.shade300),
-                      ),
-                      child: ListTile(
-                        leading: Icon(
-                          Icons.phonelink_setup_rounded,
-                          color: Colors.amber.shade900,
-                        ),
-                        title: const Text(
-                          'Finish call forwarding setup',
-                          style: TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        subtitle: const Text(
-                          'Add your Sarvam AI number and run a quick test call.',
-                        ),
-                        trailing: TextButton(
-                          onPressed: widget.onOpenSetup,
-                          child: const Text('Setup'),
-                        ),
-                      ),
-                    ),
-                  ),
-
-                // Status Card
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                if (_numberConfig == null || !_numberConfig!.isVerified) ...[
+                  AppCard(
+                    color: AppTheme.amberBg,
+                    borderColor: AppTheme.amberBorder,
+                    onTap: widget.onOpenSetup,
+                    child: Row(
                       children: [
-                        Row(
-                          children: [
-                            Icon(Icons.schedule_rounded, size: 18, color: cs.primary),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                activeStatus.isEmpty
-                                    ? 'Status: Standard unavailable note'
-                                    : 'Status: $activeStatus',
-                                style: const TextStyle(fontWeight: FontWeight.w700),
-                              ),
-                            ),
-                            if (activeStatus.isNotEmpty)
-                              TextButton(
-                                onPressed: () => _applyQuickStatus('', null),
-                                child: const Text('Clear'),
-                              ),
-                          ],
+                        const AppIconBadge(
+                          icon: LucideIcons.smartphone,
+                          color: AppTheme.spamAmber,
+                          backgroundColor: Colors.white,
                         ),
-                        if (activeStatus.isNotEmpty &&
-                            expiresAt != null &&
-                            expiresAt.isAfter(now))
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Text(
-                              'Auto-clears at ${DateFormat.jm().format(expiresAt)}',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.grey.shade600,
-                              ),
-                            ),
-                          ),
-                        const SizedBox(height: 6),
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _StatusChip(
-                                label: 'In class (1h)',
-                                onTap: () => _applyQuickStatus(
-                                  'In class for 1 hour',
-                                  const Duration(hours: 1),
+                              Text(
+                                'Finish call forwarding setup',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14.5,
                                 ),
                               ),
-                              _StatusChip(
-                                label: 'In class (2h)',
-                                onTap: () => _applyQuickStatus(
-                                  'In class for 2 hours',
-                                  const Duration(hours: 2),
+                              SizedBox(height: 2),
+                              Text(
+                                'Forward missed SIM calls to your Sarvam line and test once.',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: AppTheme.inkSecondary,
                                 ),
-                              ),
-                              _StatusChip(
-                                label: 'Driving (30m)',
-                                onTap: () => _applyQuickStatus(
-                                  'Driving right now',
-                                  const Duration(minutes: 30),
-                                ),
-                              ),
-                              _StatusChip(
-                                label: 'Busy (1h)',
-                                onTap: () => _applyQuickStatus(
-                                  'Busy right now, call later',
-                                  const Duration(hours: 1),
-                                ),
-                              ),
-                              _StatusChip(
-                                label: 'Custom...',
-                                onTap: _promptCustomStatus,
                               ),
                             ],
                           ),
                         ),
+                        const SizedBox(width: 8),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppTheme.spamAmber,
+                            minimumSize: const Size(0, 38),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                          ),
+                          onPressed: widget.onOpenSetup,
+                          child: const Text('Setup'),
+                        ),
                       ],
                     ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+
+                // Live Availability Status Card
+                AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          AppIconBadge(
+                            icon: activeStatus.isEmpty
+                                ? LucideIcons.sparkles
+                                : LucideIcons.clock,
+                            color: activeStatus.isEmpty
+                                ? AppTheme.primaryTeal
+                                : AppTheme.brandBlue,
+                            size: 38,
+                            iconSize: 18,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  activeStatus.isEmpty
+                                      ? 'Status: Standard unavailable note'
+                                      : 'Status: $activeStatus',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14.5,
+                                  ),
+                                ),
+                                if (activeStatus.isNotEmpty &&
+                                    expiresAt != null &&
+                                    expiresAt.isAfter(now))
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 2),
+                                    child: Text(
+                                      'Auto-clears at ${DateFormat.jm().format(expiresAt)}',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: AppTheme.brandBlue,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          if (activeStatus.isNotEmpty)
+                            TextButton(
+                              onPressed: () => _applyQuickStatus('', null),
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppTheme.urgentRed,
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              child: const Text('Clear'),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            _StatusChip(
+                              label: 'Client Meeting (1h)',
+                              color: AppTheme.brandBlue,
+                              onTap: () => _applyQuickStatus(
+                                'In a client meeting for 1 hour',
+                                const Duration(hours: 1),
+                              ),
+                            ),
+                            _StatusChip(
+                              label: 'Dev Call Busy (2h)',
+                              color: AppTheme.violet,
+                              onTap: () => _applyQuickStatus(
+                                'Our developer team is busy for 2 hours',
+                                const Duration(hours: 2),
+                              ),
+                            ),
+                            _StatusChip(
+                              label: 'Project Demo (1h)',
+                              color: AppTheme.spamAmber,
+                              onTap: () => _applyQuickStatus(
+                                'In a project demo right now',
+                                const Duration(hours: 1),
+                              ),
+                            ),
+                            _StatusChip(
+                              label: 'Lunch / Break (1h)',
+                              color: AppTheme.urgentRed,
+                              onTap: () => _applyQuickStatus(
+                                'Team is away for a short break, back in 1 hour',
+                                const Duration(hours: 1),
+                              ),
+                            ),
+                            _StatusChip(
+                              label: 'Custom...',
+                              color: AppTheme.primaryTeal,
+                              onTap: _promptCustomStatus,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
 
                 const SizedBox(height: 14),
 
-                // Filter chips
-                SegmentedButton<_CallFilter>(
-                  segments: [
-                    const ButtonSegment(
+                // Filter Tabs
+                PillToggleBar<_CallFilter>(
+                  options: [
+                    const PillToggleOption(
                       value: _CallFilter.all,
-                      label: Text('Inbox'),
+                      label: 'Inbox',
+                      accentColor: AppTheme.primaryTeal,
                     ),
-                    ButtonSegment(
+                    PillToggleOption(
                       value: _CallFilter.urgent,
-                      label: Text('Urgent (${urgentCalls.length})'),
+                      label: 'Urgent (${urgentCalls.length})',
+                      accentColor: AppTheme.urgentRed,
                     ),
-                    const ButtonSegment(
+                    const PillToggleOption(
                       value: _CallFilter.spam,
-                      label: Text('Spam'),
+                      label: 'Spam',
+                      accentColor: AppTheme.spamAmber,
                     ),
                   ],
-                  selected: {_filter},
-                  onSelectionChanged: (set) => setState(() => _filter = set.first),
+                  selected: _filter,
+                  onChanged: (next) => setState(() => _filter = next),
                 ),
 
                 if (monthMinutes > 0) ...[
                   const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.analytics_outlined,
-                        size: 15,
-                        color: Colors.grey.shade600,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'This month: ${monthCalls.length} calls · $monthMinutes billed min (~₹$estUsageInr usage)',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey.shade700,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: StatusPill(
+                      icon: LucideIcons.audioLines,
+                      color: AppTheme.inkSecondary,
+                      backgroundColor: Colors.white,
+                      borderColor: AppTheme.borderLight,
+                      label:
+                          'This month: ${monthCalls.length} calls · $monthMinutes billed min (~₹$estUsageInr)',
+                    ),
                   ),
                 ],
 
@@ -451,41 +517,55 @@ class _HomeScreenState extends State<HomeScreen> {
                 if (snapshot.connectionState == ConnectionState.waiting &&
                     !snapshot.hasData)
                   const Padding(
-                    padding: EdgeInsets.all(32),
+                    padding: EdgeInsets.all(36),
                     child: Center(child: CircularProgressIndicator()),
                   )
                 else if (visibleCalls.isEmpty)
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(28),
-                      child: Column(
-                        children: [
-                          Icon(
-                            Icons.mark_email_read_outlined,
-                            size: 40,
-                            color: Colors.grey.shade400,
+                  AppCard(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 34,
+                    ),
+                    child: Column(
+                      children: [
+                        AppIconBadge(
+                          icon: _filter == _CallFilter.spam
+                              ? LucideIcons.shieldCheck
+                              : LucideIcons.phoneIncoming,
+                          color: _filter == _CallFilter.spam
+                              ? AppTheme.spamAmber
+                              : AppTheme.primaryTeal,
+                          size: 56,
+                          iconSize: 26,
+                          radius: 18,
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          _filter == _CallFilter.spam
+                              ? 'No spam calls logged'
+                              : 'No screened calls yet',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 16,
                           ),
-                          const SizedBox(height: 12),
-                          Text(
-                            _filter == _CallFilter.spam
-                                ? 'No spam calls logged'
-                                : 'No screened calls yet',
-                            style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'When you miss or decline a call, your Telugu AI summary appears here in seconds.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: AppTheme.inkMuted,
+                            fontSize: 13.5,
+                            height: 1.4,
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'When you miss or decline a call, the AI summary will appear here in seconds.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: Colors.grey.shade600),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   )
                 else ...[
                   if (_filter == _CallFilter.all &&
                       urgentCalls.any((c) => !c.isRead || c.isInProgress)) ...[
-                    _SectionTitle(
+                    const _SectionTitle(
                       title: 'Urgent Attention',
                       color: AppTheme.urgentRed,
                     ),
@@ -561,16 +641,52 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.label, required this.onTap});
+  const _StatusChip({
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
 
   final String label;
+  final Color color;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(right: 8),
-      child: ActionChip(label: Text(label), onPressed: onTap),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+          decoration: ShapeDecoration(
+            color: color.withValues(alpha: 0.09),
+            shape: StadiumBorder(
+              side: BorderSide(color: color.withValues(alpha: 0.22)),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 7),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -583,12 +699,17 @@ class _SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      title,
-      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-            color: color ?? Colors.grey.shade700,
-          ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Text(
+        title,
+        style: TextStyle(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.2,
+          color: color ?? AppTheme.inkMuted,
+        ),
+      ),
     );
   }
 }
@@ -604,110 +725,153 @@ class _CallCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onCallBack;
 
+  Color _avatarAccent() {
+    if (call.isUrgent || call.isInProgress) return AppTheme.urgentRed;
+    if (call.isSpam) return AppTheme.spamAmber;
+    const palette = [
+      AppTheme.primaryTeal,
+      AppTheme.brandBlue,
+      AppTheme.violet,
+      AppTheme.successGreen,
+    ];
+    return palette[call.displayTitle.hashCode.abs() % palette.length];
+  }
+
   @override
   Widget build(BuildContext context) {
     final isUrgent = call.isUrgent;
-    final bgColor = isUrgent ? AppTheme.urgentBg : Colors.white;
-    final borderColor =
-        isUrgent ? AppTheme.urgentRed.withValues(alpha: 0.35) : Colors.grey.shade200;
+    final accent = _avatarAccent();
+    final initial = call.displayTitle.trim().isNotEmpty
+        ? call.displayTitle.trim()[0].toUpperCase()
+        : '?';
 
-    return Card(
-      color: bgColor,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: borderColor),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return AppCard(
+      color: isUrgent ? AppTheme.urgentBg : Colors.white,
+      borderColor: isUrgent ? AppTheme.urgentBorder : AppTheme.borderLight,
+      padding: const EdgeInsets.all(15),
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  if (!call.isRead)
-                    Container(
-                      width: 8,
-                      height: 8,
-                      margin: const EdgeInsets.only(right: 8),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: isUrgent
-                            ? AppTheme.urgentRed
-                            : Theme.of(context).colorScheme.primary,
-                      ),
-                    ),
-                  Expanded(
-                    child: Text(
-                      call.displayTitle,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 16,
-                      ),
-                    ),
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.13),
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  initial,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                    color: accent,
                   ),
-                  _UrgencyPill(call: call),
-                  const SizedBox(width: 8),
-                  Text(
-                    DateFormat.jm().format(call.startTime),
-                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-                  ),
-                ],
+                ),
               ),
-              const SizedBox(height: 6),
-              Text(
-                call.displaySubtitle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: Colors.grey.shade800, height: 1.35),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  if (call.callbackTime != null && call.callbackTime!.isNotEmpty)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.05),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        'Callback: ${call.callbackTime}',
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ),
-                  const Spacer(),
-                  if (call.isCalledBack)
-                    const Padding(
-                      padding: EdgeInsets.only(right: 8),
-                      child: Text(
-                        'Called back',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.green,
-                          fontWeight: FontWeight.w600,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        if (!call.isRead)
+                          Container(
+                            width: 8,
+                            height: 8,
+                            margin: const EdgeInsets.only(right: 6),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: isUrgent
+                                  ? AppTheme.urgentRed
+                                  : AppTheme.brandBlue,
+                            ),
+                          ),
+                        Expanded(
+                          child: Text(
+                            call.displayTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 15.5,
+                            ),
+                          ),
                         ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      DateFormat.jm().format(call.startTime),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.inkMuted,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
-                  if (call.callerNumber != null)
-                    TextButton.icon(
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      onPressed: onCallBack,
-                      icon: const Icon(Icons.call_rounded, size: 16),
-                      label: const Text('Call back'),
-                    ),
-                ],
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
+              _UrgencyPill(call: call),
             ],
           ),
-        ),
+          const SizedBox(height: 11),
+          Text(
+            call.displaySubtitle,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppTheme.inkSecondary,
+              fontSize: 13.5,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              if (call.callbackTime != null && call.callbackTime!.isNotEmpty)
+                Flexible(
+                  child: StatusPill(
+                    icon: LucideIcons.calendarClock,
+                    color: AppTheme.violet,
+                    backgroundColor: AppTheme.violetBg,
+                    label: call.callbackTime!,
+                  ),
+                ),
+              const Spacer(),
+              if (call.isCalledBack)
+                const Padding(
+                  padding: EdgeInsets.only(right: 8),
+                  child: StatusPill(
+                    icon: LucideIcons.checkCircle2,
+                    label: 'Called back',
+                    color: AppTheme.successGreen,
+                    backgroundColor: AppTheme.successBg,
+                  ),
+                ),
+              if (call.callerNumber != null)
+                FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 36),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 6,
+                    ),
+                    backgroundColor: AppTheme.successBg,
+                    foregroundColor: AppTheme.successGreen,
+                  ),
+                  onPressed: onCallBack,
+                  icon: const Icon(LucideIcons.phoneCall, size: 15),
+                  label: const Text('Call back'),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -721,35 +885,38 @@ class _UrgencyPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (call.isInProgress) {
-      return _pill('LIVE', AppTheme.urgentRed);
+      return const StatusPill(
+        label: 'LIVE',
+        color: AppTheme.urgentRed,
+        backgroundColor: AppTheme.urgentBg,
+        borderColor: AppTheme.urgentBorder,
+        showDot: true,
+      );
     }
     switch (call.urgency) {
       case 'urgent':
-        return _pill('URGENT', AppTheme.urgentRed);
+        return const StatusPill(
+          label: 'URGENT',
+          color: AppTheme.urgentRed,
+          backgroundColor: Colors.white,
+          borderColor: AppTheme.urgentBorder,
+          showDot: true,
+        );
       case 'spam':
-        return _pill('SPAM', AppTheme.spamAmber);
+        return const StatusPill(
+          label: 'SPAM',
+          color: AppTheme.spamAmber,
+          backgroundColor: AppTheme.amberBg,
+          borderColor: AppTheme.amberBorder,
+        );
       case 'incomplete':
-        return _pill('SHORT', Colors.grey.shade600);
+        return const StatusPill(
+          label: 'SHORT',
+          color: AppTheme.inkMuted,
+          backgroundColor: AppTheme.subtleSurface,
+        );
       default:
         return const SizedBox.shrink();
     }
-  }
-
-  Widget _pill(String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w800,
-          color: color,
-        ),
-      ),
-    );
   }
 }

@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { normalizeIndianPhone } from "../_shared/phone.ts";
 import {
+  cleanCallerName,
   extractVariables,
   fetchSarvamAttempts,
   fetchSarvamInteractions,
@@ -57,7 +58,9 @@ Deno.serve(async (req: Request) => {
     const [{ data: assistant }, { data: numberRow }] = await Promise.all([
       supabaseAdmin
         .from("assistants")
-        .select("sarvam_app_id, sarvam_app_version, sarvam_connection_id, sarvam_deployment_id")
+        .select(
+          "sarvam_app_id, sarvam_app_version, sarvam_connection_id, sarvam_deployment_id, owner_display_name, status_note, status_expires_at, allowed_info",
+        )
         .eq("user_id", userId)
         .maybeSingle(),
       supabaseAdmin
@@ -235,7 +238,11 @@ Deno.serve(async (req: Request) => {
         if (interaction && interactionId) {
           const vars = extractVariables(interaction);
           const transcript = normalizeInteractionTranscript(interaction);
-          const urgency = normalizeUrgency(vars.urgency, durationSeconds, transcript);
+          const urgency = normalizeUrgency(
+            vars.urgency ?? vars.disposition,
+            durationSeconds,
+            transcript,
+          );
           const summary =
             pickString(vars, "summary", "call_summary") ??
             (row.purpose
@@ -248,14 +255,16 @@ Deno.serve(async (req: Request) => {
               interaction_id: interactionId,
               agent_id: appId,
               caller_number: row.phone_number,
-              caller_name: row.contact_name ?? pickString(vars, "caller_name", "name"),
+              caller_name:
+                cleanCallerName(row.contact_name) ??
+                cleanCallerName(pickString(vars, "caller_name", "lead_name", "name")),
               start_time:
                 pickString(interaction, "start_datetime", "attempted_at") ??
                 new Date().toISOString(),
               end_time: pickString(interaction, "end_datetime") ?? null,
               duration_seconds: durationSeconds,
-              reason: row.purpose || pickString(vars, "reason", "call_reason"),
-              callback_time: pickString(vars, "callback_time"),
+              reason: row.purpose || pickString(vars, "reason", "call_reason", "interest_area"),
+              callback_time: pickString(vars, "callback_time", "demo_datetime"),
               urgency,
               summary,
               transcript,
@@ -355,16 +364,44 @@ Deno.serve(async (req: Request) => {
       }
 
       try {
+        const contactName =
+          typeof row.contact_name === "string" && row.contact_name.trim().length > 0
+            ? row.contact_name.trim()
+            : "";
+        const instructionText =
+          typeof row.purpose === "string" && row.purpose.trim().length > 0
+            ? row.purpose.trim()
+            : "Introduce Gateway Software Solutions website, mobile app, and custom software services politely, find out what software or website they need, collect their name, and book a callback time for our developer.";
+        const expiresAtMs = assistant?.status_expires_at
+          ? Date.parse(assistant.status_expires_at)
+          : NaN;
+        const activeStatusNote =
+          Number.isFinite(expiresAtMs) && expiresAtMs <= Date.now()
+            ? ""
+            : (assistant?.status_note ?? "");
+
         const res = await initiateSarvamOutboundCall({
           appId,
           appVersion,
           connectionId,
           agentPhoneNumber,
           userPhoneNumber: normalized,
-          initialBotMessage:
-            typeof row.purpose === "string" && row.purpose.trim().length > 0
-              ? `నమస్కారం${row.contact_name ? ` ${row.contact_name} గారు` : ""}! ${row.purpose.trim()}`
-              : undefined,
+          initialBotMessage: contactName
+            ? `Hello ${contactName}! This is Aparna calling from Gateway Software Solutions. Do you have a quick minute?`
+            : "Hello! This is Aparna calling from Gateway Software Solutions. Do you have a quick minute to talk?",
+          agentVariables: {
+            call_direction: "outbound",
+            company_name: "Gateway Software Solutions",
+            representative_name: "Aparna",
+            website_url: "https://www.gatewaywebs.com",
+            company_phone: "+91 93911 15006",
+            caller_name: contactName,
+            contact_name: contactName,
+            outbound_instruction: instructionText,
+            status_note: activeStatusNote,
+            allowed_info: assistant?.allowed_info ?? "",
+            owner_name: assistant?.owner_display_name || "Gateway Software Solutions",
+          },
         });
 
         await supabaseAdmin

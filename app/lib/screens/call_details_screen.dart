@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../core/phone_utils.dart';
 import '../core/theme.dart';
 import '../models/call_record.dart';
 import '../services/assistant_repository.dart';
 import '../services/call_repository.dart';
+import '../widgets/ui_kit.dart';
 
 class CallDetailsScreen extends StatefulWidget {
   const CallDetailsScreen({
@@ -81,6 +83,8 @@ class _CallDetailsScreenState extends State<CallDetailsScreen> {
       _audioLoaded = true;
       await _player.play();
     } catch (e) {
+      await widget.callRepo.clearSingleCachedRecording(_call.id);
+      _audioLoaded = false;
       if (mounted) {
         setState(() {
           _audioError = e.toString().replaceFirst('Exception: ', '');
@@ -217,78 +221,98 @@ class _CallDetailsScreenState extends State<CallDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final urgencyColor = switch (_call.urgency) {
+      'urgent' => AppTheme.urgentRed,
+      'spam' => AppTheme.spamAmber,
+      _ => AppTheme.primaryTeal,
+    };
+
     return Scaffold(
       appBar: AppBar(
         title: Text(_call.displayTitle),
         actions: [
-          IconButton(
+          AppHeaderIconButton(
+            icon: LucideIcons.trash2,
             tooltip: 'Delete call',
+            color: AppTheme.urgentRed,
             onPressed: _deleteCall,
-            icon: const Icon(Icons.delete_outline_rounded),
           ),
+          const SizedBox(width: 4),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
           // Summary Card
-          Card(
+          AppCard(
             color: _call.isUrgent ? AppTheme.urgentBg : Colors.white,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          PhoneUtils.formatDisplay(_call.callerNumber),
-                          style: TextStyle(
-                            color: Colors.grey.shade700,
-                            fontWeight: FontWeight.w600,
-                          ),
+            borderColor:
+                _call.isUrgent ? AppTheme.urgentBorder : AppTheme.borderLight,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        PhoneUtils.formatDisplay(_call.callerNumber),
+                        style: const TextStyle(
+                          color: AppTheme.inkSecondary,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5,
                         ),
                       ),
-                      Chip(
-                        label: Text(_call.urgency.toUpperCase()),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _call.displaySubtitle,
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      height: 1.35,
                     ),
+                    StatusPill(
+                      label: _call.urgency.toUpperCase(),
+                      color: urgencyColor,
+                      backgroundColor: Colors.white,
+                      borderColor: urgencyColor.withValues(alpha: 0.35),
+                      showDot: _call.isUrgent,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  _call.displaySubtitle,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    height: 1.4,
+                    color: AppTheme.ink,
                   ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 6,
-                    children: [
-                      _MetaText(
-                        icon: Icons.access_time_rounded,
-                        label: DateFormat('dd MMM, h:mm a').format(_call.startTime),
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    StatusPill(
+                      icon: LucideIcons.clock,
+                      color: AppTheme.inkSecondary,
+                      backgroundColor: _call.isUrgent
+                          ? Colors.white
+                          : AppTheme.subtleSurface,
+                      label: DateFormat('dd MMM, h:mm a').format(_call.startTime),
+                    ),
+                    StatusPill(
+                      icon: LucideIcons.audioLines,
+                      color: AppTheme.brandBlue,
+                      backgroundColor: AppTheme.brandBlueBg,
+                      label:
+                          '${_call.durationSeconds.round()}s (${_call.billedMinutes} billed min)',
+                    ),
+                    if (_call.callbackTime != null &&
+                        _call.callbackTime!.isNotEmpty)
+                      StatusPill(
+                        icon: LucideIcons.calendarClock,
+                        color: AppTheme.violet,
+                        backgroundColor: AppTheme.violetBg,
+                        label: 'Callback: ${_call.callbackTime}',
                       ),
-                      _MetaText(
-                        icon: Icons.timer_outlined,
-                        label:
-                            '${_call.durationSeconds.round()}s (${_call.billedMinutes} billed min)',
-                      ),
-                      if (_call.callbackTime != null &&
-                          _call.callbackTime!.isNotEmpty)
-                        _MetaText(
-                          icon: Icons.event_available_rounded,
-                          label: 'Callback: ${_call.callbackTime}',
-                        ),
-                    ],
-                  ),
-                ],
-              ),
+                  ],
+                ),
+              ],
             ),
           ),
 
@@ -299,15 +323,23 @@ class _CallDetailsScreenState extends State<CallDetailsScreen> {
             children: [
               Expanded(
                 child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppTheme.successGreen,
+                  ),
                   onPressed: _call.callerNumber == null ? null : _callBack,
-                  icon: const Icon(Icons.call_rounded),
+                  icon: const Icon(LucideIcons.phoneCall, size: 17),
                   label: Text(_call.isCalledBack ? 'Call Again' : 'Call Back'),
                 ),
               ),
               const SizedBox(width: 10),
               OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: AppTheme.violet,
+                  side: const BorderSide(color: AppTheme.violetBorder),
+                ),
                 onPressed: _call.callerNumber == null ? null : _saveCaller,
-                icon: const Icon(Icons.person_add_alt_1_rounded),
+                icon: const Icon(LucideIcons.userPlus, size: 17),
                 label: const Text('Save'),
               ),
             ],
@@ -316,157 +348,186 @@ class _CallDetailsScreenState extends State<CallDetailsScreen> {
           const SizedBox(height: 16),
 
           // Audio Recording Card
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.graphic_eq_rounded, size: 20),
-                      const SizedBox(width: 8),
-                      const Expanded(
-                        child: Text(
-                          'Call Recording',
-                          style: TextStyle(fontWeight: FontWeight.w700),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const AppIconBadge(
+                      icon: LucideIcons.audioLines,
+                      color: AppTheme.primaryTeal,
+                      size: 36,
+                      iconSize: 18,
+                    ),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'Call Recording',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15.5,
                         ),
                       ),
-                      SegmentedButton<double>(
-                        style: const ButtonStyle(
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        segments: const [
-                          ButtonSegment(value: 1.0, label: Text('1x')),
-                          ButtonSegment(value: 1.25, label: Text('1.25x')),
-                          ButtonSegment(value: 1.5, label: Text('1.5x')),
+                    ),
+                    SizedBox(
+                      width: 165,
+                      child: PillToggleBar<double>(
+                        options: const [
+                          PillToggleOption(value: 1.0, label: '1x'),
+                          PillToggleOption(value: 1.25, label: '1.25x'),
+                          PillToggleOption(value: 1.5, label: '1.5x'),
                         ],
-                        selected: {_speed},
-                        onSelectionChanged: (s) async {
-                          final next = s.first;
+                        selected: _speed,
+                        onChanged: (next) async {
                           setState(() => _speed = next);
                           await _player.setSpeed(next);
                         },
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  if (!_call.recordingAvailable)
-                    Text(
-                      'Recording unavailable for this call.',
-                      style: TextStyle(color: Colors.grey.shade600),
-                    )
-                  else ...[
-                    if (_audioError != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Text(
-                          _audioError!,
-                          style: TextStyle(color: Colors.red.shade700),
-                        ),
-                      ),
-                    StreamBuilder<PlayerState>(
-                      stream: _player.playerStateStream,
-                      builder: (context, stateSnap) {
-                        final playing = stateSnap.data?.playing ?? false;
-                        return Row(
-                          children: [
-                            IconButton.filled(
-                              onPressed: _loadingAudio ? null : _loadAndPlayAudio,
-                              icon: _loadingAudio
-                                  ? const SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white,
-                                      ),
-                                    )
-                                  : Icon(
-                                      playing
-                                          ? Icons.pause_rounded
-                                          : Icons.play_arrow_rounded,
-                                    ),
-                            ),
-                            Expanded(
-                              child: StreamBuilder<Duration>(
-                                stream: _player.positionStream,
-                                builder: (context, posSnap) {
-                                  final pos = posSnap.data ?? Duration.zero;
-                                  final dur = _player.duration ?? Duration.zero;
-                                  final maxMs = dur.inMilliseconds > 0
-                                      ? dur.inMilliseconds.toDouble()
-                                      : 1.0;
-                                  final valMs = pos.inMilliseconds
-                                      .clamp(0, maxMs.toInt())
-                                      .toDouble();
-                                  return Column(
-                                    children: [
-                                      Slider(
-                                        value: valMs,
-                                        max: maxMs,
-                                        onChanged: _audioLoaded
-                                            ? (v) => _player.seek(
-                                                  Duration(
-                                                    milliseconds: v.round(),
-                                                  ),
-                                                )
-                                            : null,
-                                      ),
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                        ),
-                                        child: Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Text(
-                                              _fmtDuration(pos),
-                                              style: const TextStyle(fontSize: 12),
-                                            ),
-                                            Text(
-                                              _fmtDuration(dur),
-                                              style: const TextStyle(fontSize: 12),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  );
-                                },
-                              ),
-                            ),
-                          ],
-                        );
-                      },
                     ),
                   ],
+                ),
+                const SizedBox(height: 12),
+                if (!_call.recordingAvailable && _call.durationSeconds < 1)
+                  const Text(
+                    'No audio recorded (caller hung up immediately).',
+                    style: TextStyle(color: AppTheme.inkMuted),
+                  )
+                else ...[
+                  if (_audioError != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              _audioError!,
+                              style: const TextStyle(
+                                color: AppTheme.urgentRed,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: _loadingAudio ? null : _loadAndPlayAudio,
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  StreamBuilder<PlayerState>(
+                    stream: _player.playerStateStream,
+                    builder: (context, stateSnap) {
+                      final playing = stateSnap.data?.playing ?? false;
+                      return Row(
+                        children: [
+                          IconButton.filled(
+                            style: IconButton.styleFrom(
+                              backgroundColor: AppTheme.primaryTeal,
+                              minimumSize: const Size(46, 46),
+                            ),
+                            onPressed: _loadingAudio ? null : _loadAndPlayAudio,
+                            icon: _loadingAudio
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Icon(
+                                    playing
+                                        ? LucideIcons.pause
+                                        : LucideIcons.play,
+                                    size: 20,
+                                  ),
+                          ),
+                          Expanded(
+                            child: StreamBuilder<Duration>(
+                              stream: _player.positionStream,
+                              builder: (context, posSnap) {
+                                final pos = posSnap.data ?? Duration.zero;
+                                final dur = _player.duration ?? Duration.zero;
+                                final maxMs = dur.inMilliseconds > 0
+                                    ? dur.inMilliseconds.toDouble()
+                                    : 1.0;
+                                final valMs = pos.inMilliseconds
+                                    .clamp(0, maxMs.toInt())
+                                    .toDouble();
+                                return Column(
+                                  children: [
+                                    Slider(
+                                      value: valMs,
+                                      max: maxMs,
+                                      activeColor: AppTheme.primaryTeal,
+                                      onChanged: _audioLoaded
+                                          ? (v) => _player.seek(
+                                                Duration(
+                                                  milliseconds: v.round(),
+                                                ),
+                                              )
+                                          : null,
+                                    ),
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            _fmtDuration(pos),
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: AppTheme.inkMuted,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          Text(
+                                            _fmtDuration(dur),
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: AppTheme.inkMuted,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
                 ],
-              ),
+              ],
             ),
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
 
-          // Transcript Card
-          Text(
-            'Transcript',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+          // Transcript Section
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Text(
+              'Transcript',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           if (_call.transcript.isEmpty)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(
-                  _call.isInProgress
-                      ? 'Call is still in progress. Full transcript will appear as soon as the call finishes.'
-                      : 'No transcript turns recorded for this call.',
-                  style: TextStyle(color: Colors.grey.shade600),
-                ),
+            AppCard(
+              child: Text(
+                _call.isInProgress
+                    ? 'Call is still in progress. Full transcript will appear as soon as the call finishes.'
+                    : 'No transcript turns recorded for this call.',
+                style: const TextStyle(color: AppTheme.inkMuted),
               ),
             )
           else
@@ -479,17 +540,17 @@ class _CallDetailsScreenState extends State<CallDetailsScreen> {
                       : Alignment.centerLeft,
                   child: Container(
                     constraints: BoxConstraints(
-                      maxWidth: MediaQuery.of(context).size.width * 0.82,
+                      maxWidth: MediaQuery.of(context).size.width * 0.84,
                     ),
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: turn.isAgent
-                          ? Theme.of(context).colorScheme.primaryContainer
-                          : Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      border: turn.isAgent
-                          ? null
-                          : Border.all(color: Colors.grey.shade200),
+                      color: turn.isAgent ? AppTheme.tealBg : Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: turn.isAgent
+                            ? AppTheme.tealBorder
+                            : AppTheme.borderLight,
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -497,22 +558,31 @@ class _CallDetailsScreenState extends State<CallDetailsScreen> {
                         Text(
                           turn.isAgent ? 'AI Assistant' : 'Caller',
                           style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.grey.shade700,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: turn.isAgent
+                                ? AppTheme.primaryTeal
+                                : AppTheme.violet,
                           ),
                         ),
                         const SizedBox(height: 4),
-                        Text(turn.text, style: const TextStyle(height: 1.35)),
+                        Text(
+                          turn.text,
+                          style: const TextStyle(
+                            height: 1.4,
+                            color: AppTheme.ink,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
                         if (turn.enText != null &&
                             turn.enText!.isNotEmpty &&
                             turn.enText != turn.text) ...[
                           const SizedBox(height: 6),
                           Text(
                             turn.enText!,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.grey.shade700,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: AppTheme.inkMuted,
                               fontStyle: FontStyle.italic,
                             ),
                           ),
@@ -524,28 +594,6 @@ class _CallDetailsScreenState extends State<CallDetailsScreen> {
               ),
         ],
       ),
-    );
-  }
-}
-
-class _MetaText extends StatelessWidget {
-  const _MetaText({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 15, color: Colors.grey.shade600),
-        const SizedBox(width: 4),
-        Text(
-          label,
-          style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
-        ),
-      ],
     );
   }
 }

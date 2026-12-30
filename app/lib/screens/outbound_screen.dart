@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../core/app_config.dart';
 import '../core/phone_utils.dart';
@@ -11,6 +12,7 @@ import '../models/outbound_call.dart';
 import '../services/assistant_repository.dart';
 import '../services/contact_picker_service.dart';
 import '../services/outbound_repository.dart';
+import '../widgets/ui_kit.dart';
 
 class OutboundScreen extends StatefulWidget {
   const OutboundScreen({
@@ -77,10 +79,12 @@ class _OutboundScreenState extends State<OutboundScreen> {
     try {
       final picked = await ContactPickerService.pickPhoneContact();
       if (picked == null || !mounted) return;
-      final normalized = PhoneUtils.normalizeIndianPhone(picked.number) ?? picked.number;
+      final normalized =
+          PhoneUtils.normalizeIndianPhone(picked.number) ?? picked.number;
       final current = _numbersCtrl.text.trim();
       setState(() {
-        _numbersCtrl.text = current.isEmpty ? normalized : '$current\n$normalized';
+        _numbersCtrl.text =
+            current.isEmpty ? normalized : '$current\n$normalized';
         if (_nameCtrl.text.trim().isEmpty && picked.name.trim().isNotEmpty) {
           _nameCtrl.text = picked.name.trim();
         }
@@ -114,7 +118,9 @@ class _OutboundScreenState extends State<OutboundScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString().replaceFirst('ArgumentError: ', ''))),
+          SnackBar(
+            content: Text(e.toString().replaceFirst('ArgumentError: ', '')),
+          ),
         );
       }
     } finally {
@@ -189,7 +195,6 @@ class _OutboundScreenState extends State<OutboundScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final hasConnectionId =
         (_assistant?.sarvamConnectionId?.trim().isNotEmpty ?? false);
 
@@ -197,17 +202,14 @@ class _OutboundScreenState extends State<OutboundScreen> {
       appBar: AppBar(
         title: const Text('AI Outbound Calls'),
         actions: [
-          IconButton(
+          AppHeaderIconButton(
+            icon: LucideIcons.refreshCw,
             tooltip: 'Refresh outcomes',
-            onPressed: _refreshing ? null : _refreshOutcomes,
-            icon: _refreshing
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.sync_rounded),
+            color: AppTheme.brandBlue,
+            loading: _refreshing,
+            onPressed: _refreshOutcomes,
           ),
+          const SizedBox(width: 4),
         ],
       ),
       body: StreamBuilder<List<OutboundCallRecord>>(
@@ -220,178 +222,284 @@ class _OutboundScreenState extends State<OutboundScreen> {
               queue.where((c) => c.isCompleted || c.isFailed).length;
 
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
             children: [
               if (!hasConnectionId) ...[
-                Card(
-                  color: Colors.amber.shade50,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    side: BorderSide(color: Colors.amber.shade300),
-                  ),
-                  child: ListTile(
-                    leading: Icon(
-                      Icons.link_off_rounded,
-                      color: Colors.amber.shade900,
-                    ),
-                    title: const Text(
-                      'Connect Sarvam Vobiz Line First',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    subtitle: const Text(
-                      'Save your connection_id in Setup once so outbound calls can dial from ${AppConfig.defaultAiNumber}.',
-                    ),
-                    trailing: widget.onOpenSetup != null
-                        ? TextButton(
-                            onPressed: widget.onOpenSetup,
-                            child: const Text('Setup'),
-                          )
-                        : null,
+                AppCard(
+                  color: AppTheme.amberBg,
+                  borderColor: AppTheme.amberBorder,
+                  child: Row(
+                    children: [
+                      const AppIconBadge(
+                        icon: LucideIcons.alertTriangle,
+                        color: AppTheme.spamAmber,
+                        backgroundColor: Colors.white,
+                      ),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Connect Sarvam Vobiz Line First',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Check Setup once so outbound calls dial from ${AppConfig.defaultAiNumber}.',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: AppTheme.inkSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (widget.onOpenSetup != null)
+                        TextButton(
+                          onPressed: widget.onOpenSetup,
+                          child: const Text('Setup'),
+                        ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 12),
               ],
 
               // Add Number(s) Card
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Expanded(
-                            child: Text(
-                              'Add Numbers to Call',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 16,
-                              ),
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const AppIconBadge(
+                          icon: LucideIcons.phoneOutgoing,
+                          color: AppTheme.brandBlue,
+                          size: 38,
+                          iconSize: 18,
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Text(
+                            'Add Numbers to Call',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 16,
                             ),
                           ),
-                          OutlinedButton.icon(
-                            onPressed: _pickContact,
-                            icon: const Icon(Icons.contacts_rounded, size: 18),
-                            label: const Text('Contact'),
+                        ),
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 40),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            backgroundColor: AppTheme.violetBg,
+                            foregroundColor: AppTheme.violet,
+                            side: const BorderSide(color: AppTheme.violetBorder),
+                          ),
+                          onPressed: _pickContact,
+                          icon: const Icon(LucideIcons.users, size: 16),
+                          label: const Text('Contact'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: _numbersCtrl,
+                      keyboardType: TextInputType.multiline,
+                      minLines: 2,
+                      maxLines: 4,
+                      decoration: const InputDecoration(
+                        labelText: 'Phone Number(s)',
+                        hintText: '9876543210, 9123456789 (one or many)',
+                        helperText:
+                            'Separate multiple numbers with commas or new lines.',
+                        prefixIcon: Icon(LucideIcons.phone, size: 18),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _nameCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Person Name (optional, single number)',
+                        hintText: 'e.g. Ramesh',
+                        prefixIcon: Icon(LucideIcons.user, size: 18),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _purposeCtrl,
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        labelText: 'Call Instructions for Aparna (optional)',
+                        hintText:
+                            'e.g. Ask about their business website/software needs & book a developer callback.',
+                        helperText:
+                            'Aparna combines these instructions with Gateway Software Solutions details.',
+                        helperMaxLines: 2,
+                        prefixIcon:
+                            Icon(LucideIcons.messageSquareText, size: 18),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          _QuickInstructionChip(
+                            label: 'Website & SEO Intro',
+                            onTap: () => setState(() {
+                              _purposeCtrl.text =
+                                  'Introduce Gateway Software Solutions website and SEO services politely, ask if their business needs a new or upgraded website, and schedule a developer callback.';
+                            }),
+                          ),
+                          _QuickInstructionChip(
+                            label: 'Custom Software Lead',
+                            onTap: () => setState(() {
+                              _purposeCtrl.text =
+                                  'Explain that Gateway Software Solutions builds custom business software and mobile apps to make businesses stand out, understand their requirement, and book a developer call time.';
+                            }),
+                          ),
+                          _QuickInstructionChip(
+                            label: 'Project Follow-up',
+                            onTap: () => setState(() {
+                              _purposeCtrl.text =
+                                  'Follow up politely on their software/website inquiry with Gateway Software Solutions and check what time our developer should speak with them.';
+                            }),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 10),
-                      TextField(
-                        controller: _numbersCtrl,
-                        keyboardType: TextInputType.multiline,
-                        minLines: 2,
-                        maxLines: 4,
-                        decoration: const InputDecoration(
-                          labelText: 'Phone Number(s)',
-                          hintText: '9876543210, 9123456789 (one or many)',
-                          helperText:
-                              'Separate multiple numbers with commas or new lines.',
+                    ),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.tonalIcon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppTheme.brandBlueBg,
+                          foregroundColor: AppTheme.brandBlue,
+                        ),
+                        onPressed: _adding ? null : _addToQueue,
+                        icon: const Icon(LucideIcons.plus, size: 18),
+                        label: Text(
+                          _adding ? 'Adding...' : 'Add Number(s) to Queue',
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      TextField(
-                        controller: _nameCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Person Name (optional, single number)',
-                          hintText: 'e.g. Ramesh',
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      TextField(
-                        controller: _purposeCtrl,
-                        maxLines: 2,
-                        decoration: const InputDecoration(
-                          labelText: 'What should AI say first? (optional)',
-                          hintText:
-                              'e.g. నమస్కారం, పార్సెల్ డెలివరీ గురించి కాల్ చేశాను.',
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.tonalIcon(
-                          onPressed: _adding ? null : _addToQueue,
-                          icon: const Icon(Icons.playlist_add_rounded),
-                          label: Text(
-                            _adding ? 'Adding...' : 'Add Number(s) to Queue',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
 
               const SizedBox(height: 12),
 
               // Start Calling Action Card
-              Card(
-                color: cs.primaryContainer.withValues(alpha: 0.35),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Callers see ${AppConfig.defaultAiNumber}. Only call contacts who expect or consented to automated AI calls (TRAI rules).',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: Colors.grey.shade800,
+              AppCard(
+                color: AppTheme.brandBlueBg,
+                borderColor: AppTheme.brandBlueBorder,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const StatusPill(
+                          icon: LucideIcons.radio,
+                          label: 'Caller ID: ${AppConfig.defaultAiNumber}',
+                          color: AppTheme.brandBlue,
+                          backgroundColor: Colors.white,
+                          borderColor: AppTheme.brandBlueBorder,
                         ),
+                        const Spacer(),
+                        if (queuedCount > 0)
+                          StatusPill(
+                            label: '$queuedCount Ready',
+                            color: AppTheme.successGreen,
+                            backgroundColor: AppTheme.successBg,
+                            showDot: true,
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Only call contacts who expect or consented to AI calls (TRAI compliant).',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppTheme.inkSecondary,
+                        height: 1.35,
                       ),
-                      if (_statusMessage != null) ...[
-                        const SizedBox(height: 8),
-                        Text(
+                    ),
+                    if (_statusMessage != null) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 9,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: AppTheme.brandBlueBorder),
+                        ),
+                        child: Text(
                           _statusMessage!,
                           style: const TextStyle(
                             fontWeight: FontWeight.w600,
                             fontSize: 13,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          onPressed: (_calling || queuedCount == 0)
-                              ? null
-                              : () => _startCalling(),
-                          icon: _calling
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Icon(Icons.call_made_rounded),
-                          label: Text(
-                            _calling
-                                ? 'Starting AI Calls...'
-                                : queuedCount > 0
-                                    ? 'Start Calling ($queuedCount)'
-                                    : 'Add Numbers Above to Start Calling',
+                            color: AppTheme.ink,
                           ),
                         ),
                       ),
                     ],
-                  ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppTheme.brandBlue,
+                        ),
+                        onPressed: (_calling || queuedCount == 0)
+                            ? null
+                            : () => _startCalling(),
+                        icon: _calling
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(LucideIcons.phoneOutgoing, size: 18),
+                        label: Text(
+                          _calling
+                              ? 'Starting AI Calls...'
+                              : queuedCount > 0
+                                  ? 'Start Calling ($queuedCount)'
+                                  : 'Add Numbers Above to Start Calling',
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
 
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      'Call Queue (${queue.length})',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 4),
+                      child: Text(
+                        'Call Queue (${queue.length})',
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.ink,
+                        ),
+                      ),
                     ),
                   ),
                   if (finishedCount > 0)
@@ -404,14 +512,32 @@ class _OutboundScreenState extends State<OutboundScreen> {
               const SizedBox(height: 8),
 
               if (queue.isEmpty)
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Text(
-                      'No numbers queued yet. Add a phone number above and tap Start Calling.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.grey.shade600),
-                    ),
+                const AppCard(
+                  padding: EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+                  child: Column(
+                    children: [
+                      AppIconBadge(
+                        icon: LucideIcons.phoneOutgoing,
+                        color: AppTheme.brandBlue,
+                        size: 50,
+                        iconSize: 22,
+                        radius: 16,
+                      ),
+                      SizedBox(height: 12),
+                      Text(
+                        'No numbers queued yet',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                        ),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'Add a phone number above and tap Start Calling.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: AppTheme.inkMuted),
+                      ),
+                    ],
                   ),
                 )
               else
@@ -446,106 +572,178 @@ class _OutboundItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = switch (item.status) {
-      'completed' => Colors.green.shade700,
-      'dialing' => Theme.of(context).colorScheme.primary,
-      'failed' => AppTheme.urgentRed,
-      _ => Colors.amber.shade900,
+    final (color, bg, icon) = switch (item.status) {
+      'completed' => (
+          AppTheme.successGreen,
+          AppTheme.successBg,
+          LucideIcons.checkCircle2,
+        ),
+      'dialing' => (
+          AppTheme.brandBlue,
+          AppTheme.brandBlueBg,
+          LucideIcons.phoneOutgoing,
+        ),
+      'failed' => (
+          AppTheme.urgentRed,
+          AppTheme.urgentBg,
+          LucideIcons.alertCircle,
+        ),
+      _ => (AppTheme.spamAmber, AppTheme.amberBg, LucideIcons.clock),
     };
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.contactName?.isNotEmpty == true
-                            ? '${item.contactName} (${PhoneUtils.formatDisplay(item.phoneNumber)})'
-                            : PhoneUtils.formatDisplay(item.phoneNumber),
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 15,
-                        ),
+    return AppCard(
+      padding: const EdgeInsets.all(15),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              AppIconBadge(
+                icon: icon,
+                color: color,
+                backgroundColor: bg,
+                size: 40,
+                iconSize: 18,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.contactName?.isNotEmpty == true
+                          ? '${item.contactName} (${PhoneUtils.formatDisplay(item.phoneNumber)})'
+                          : PhoneUtils.formatDisplay(item.phoneNumber),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        DateFormat('dd MMM, h:mm a').format(item.createdAt.toLocal()),
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey.shade600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Text(
-                    item.status.toUpperCase(),
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: color,
                     ),
-                  ),
+                    const SizedBox(height: 2),
+                    Text(
+                      DateFormat('dd MMM, h:mm a')
+                          .format(item.createdAt.toLocal()),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.inkMuted,
+                      ),
+                    ),
+                  ],
                 ),
-                IconButton(
-                  tooltip: 'Remove',
-                  onPressed: onDelete,
-                  icon: const Icon(Icons.delete_outline_rounded, size: 20),
+              ),
+              StatusPill(
+                label: item.status.toUpperCase(),
+                color: color,
+                backgroundColor: bg,
+                showDot: item.isDialing,
+              ),
+              IconButton(
+                tooltip: 'Remove',
+                onPressed: onDelete,
+                icon: const Icon(
+                  LucideIcons.trash2,
+                  size: 18,
+                  color: AppTheme.inkMuted,
                 ),
-              ],
-            ),
-            if (item.purpose.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(
-                item.purpose,
-                style: TextStyle(fontSize: 13, color: Colors.grey.shade800),
               ),
             ],
-            if (item.errorMessage != null && item.errorMessage!.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(
+          ),
+          if (item.purpose.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              item.purpose,
+              style: const TextStyle(
+                fontSize: 13.5,
+                color: AppTheme.inkSecondary,
+              ),
+            ),
+          ],
+          if (item.errorMessage != null && item.errorMessage!.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppTheme.urgentBg,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppTheme.urgentBorder),
+              ),
+              child: Text(
                 item.errorMessage!,
                 style: const TextStyle(
-                  fontSize: 12,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
                   color: AppTheme.urgentRed,
                 ),
               ),
-            ],
-            if (item.durationSeconds != null && item.durationSeconds! > 0) ...[
-              const SizedBox(height: 6),
-              Text(
-                'Duration: ${item.durationSeconds!.round()}s',
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
-              ),
-            ],
-            if (onRetry != null) ...[
-              const SizedBox(height: 6),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: onRetry,
-                  icon: const Icon(Icons.refresh_rounded, size: 16),
-                  label: const Text('Retry Call'),
-                ),
-              ),
-            ],
+            ),
           ],
+          if ((item.durationSeconds != null && item.durationSeconds! > 0) ||
+              onRetry != null) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                if (item.durationSeconds != null && item.durationSeconds! > 0)
+                  StatusPill(
+                    icon: LucideIcons.clock,
+                    label: '${item.durationSeconds!.round()}s',
+                    color: AppTheme.inkSecondary,
+                    backgroundColor: AppTheme.subtleSurface,
+                  ),
+                const Spacer(),
+                if (onRetry != null)
+                  FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 6,
+                      ),
+                      backgroundColor: AppTheme.brandBlueBg,
+                      foregroundColor: AppTheme.brandBlue,
+                    ),
+                    onPressed: onRetry,
+                    icon: const Icon(LucideIcons.refreshCw, size: 14),
+                    label: const Text('Retry Call'),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickInstructionChip extends StatelessWidget {
+  const _QuickInstructionChip({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: const ShapeDecoration(
+            color: AppTheme.tealBg,
+            shape: StadiumBorder(
+              side: BorderSide(color: AppTheme.tealBorder),
+            ),
+          ),
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.primaryTeal,
+            ),
+          ),
         ),
       ),
     );

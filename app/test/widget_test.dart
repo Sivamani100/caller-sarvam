@@ -9,11 +9,17 @@ import 'package:telugu_call_assistant/models/known_caller.dart';
 import 'package:telugu_call_assistant/models/number_config.dart';
 import 'package:telugu_call_assistant/models/outbound_call.dart';
 import 'package:telugu_call_assistant/models/setup_status.dart';
+import 'package:telugu_call_assistant/models/user_profile.dart';
 import 'package:telugu_call_assistant/screens/assistant_screen.dart';
+import 'package:telugu_call_assistant/screens/main_shell.dart';
 import 'package:telugu_call_assistant/screens/outbound_screen.dart';
+import 'package:telugu_call_assistant/screens/settings_screen.dart';
 import 'package:telugu_call_assistant/screens/setup_screen.dart';
 import 'package:telugu_call_assistant/services/assistant_repository.dart';
+import 'package:telugu_call_assistant/services/auth_service.dart';
+import 'package:telugu_call_assistant/services/call_repository.dart';
 import 'package:telugu_call_assistant/services/outbound_repository.dart';
+import 'package:telugu_call_assistant/services/push_service.dart';
 
 class _FakeAssistantRepo extends AssistantRepository {
   _FakeAssistantRepo({
@@ -93,6 +99,53 @@ class _FakeAssistantRepo extends AssistantRepository {
 
   @override
   Future<List<KnownCaller>> fetchKnownCallers() async => const [];
+
+  @override
+  Future<UserProfile?> fetchProfile() async => const UserProfile(
+        id: 'u1',
+        fullName: 'Siva',
+        email: 'siva@example.com',
+      );
+}
+
+class _FakeCallRepo extends CallRepository {
+  _FakeCallRepo()
+      : super(
+          SupabaseClient(
+            'https://example.supabase.co',
+            'anon-key',
+            authOptions: const AuthClientOptions(autoRefreshToken: false),
+          ),
+        );
+
+  @override
+  Stream<List<CallRecord>> watchRecentCalls({int limit = 50}) =>
+      Stream.value(const []);
+}
+
+class _FakeAuthService extends AuthService {
+  _FakeAuthService()
+      : super(
+          SupabaseClient(
+            'https://example.supabase.co',
+            'anon-key',
+            authOptions: const AuthClientOptions(autoRefreshToken: false),
+          ),
+        );
+
+  @override
+  User? get currentUser => null;
+}
+
+class _FakePushService extends PushService {
+  _FakePushService()
+      : super(
+          SupabaseClient(
+            'https://example.supabase.co',
+            'anon-key',
+            authOptions: const AuthClientOptions(autoRefreshToken: false),
+          ),
+        );
 }
 
 class _FakeOutboundRepo extends OutboundRepository {
@@ -223,6 +276,19 @@ void main() {
       expect(record.transcript.length, 2);
       expect(record.transcript.first.isAgent, isTrue);
       expect(record.transcript.last.isAgent, isFalse);
+
+      final unknownNamed = CallRecord.fromMap({
+        'id': 'c2',
+        'user_id': 'u1',
+        'interaction_id': '20261230/def',
+        'agent_id': 'agent-1',
+        'caller_number': '+918309522465',
+        'caller_name': 'Unknown',
+        'start_time': '2026-12-30T10:00:00Z',
+        'duration_seconds': 21,
+        'urgency': 'normal',
+      });
+      expect(unknownNamed.displayTitle, '+91 83095 22465');
     });
   });
 
@@ -343,6 +409,72 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.text('Add'), findsOneWidget);
+    });
+
+    testWidgets('SettingsScreen renders cleanly without Material or layout errors', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: SettingsScreen(
+            authService: _FakeAuthService(),
+            assistantRepo: _FakeAssistantRepo(),
+            callRepo: _FakeCallRepo(),
+            pushService: _FakePushService(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Settings'), findsOneWidget);
+      expect(find.text('AI Voice & Saved Callers'), findsOneWidget);
+    });
+
+    testWidgets('MainShell shows only 4 bottom nav destinations without Assistant tab', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: MainShell(
+            authService: _FakeAuthService(),
+            assistantRepo: _FakeAssistantRepo(),
+            callRepo: _FakeCallRepo(),
+            outboundRepo: _FakeOutboundRepo(),
+            pushService: _FakePushService(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final navFinder = find.byType(NavigationBar);
+      expect(navFinder, findsOneWidget);
+      final nav = tester.widget<NavigationBar>(navFinder);
+      expect(nav.destinations.length, 4);
+      expect(
+        find.descendant(of: navFinder, matching: find.text('Calls')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: navFinder, matching: find.text('Dial AI')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: navFinder, matching: find.text('Setup')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: navFinder, matching: find.text('Settings')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: navFinder, matching: find.text('Assistant')),
+        findsNothing,
+      );
+      expect(find.text('AI Voice'), findsOneWidget);
     });
   });
 }

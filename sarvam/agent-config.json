@@ -1,18 +1,35 @@
 {
-  "name": "telugu-ai-call-assistant-v1",
-  "speech": {
-    "stt_language": "te-IN",
-    "codemix_auto_switch": true,
-    "tts_language": "te-IN",
-    "max_call_duration_seconds": 90,
-    "silence_timeout_seconds": 8,
-    "allow_call_transfer": false
+  "name": "gateway-software-solutions-aparna",
+  "company": {
+    "name": "Gateway Software Solutions",
+    "brand": "Gateway Webs",
+    "website": "https://www.gatewaywebs.com/",
+    "phone": "+91 93911 15006",
+    "email": "info@gatewaywebs.com",
+    "representative": "Aparna"
   },
-  "greeting": "నమస్కారం! నేను {owner_name} గారి AI అసిస్టెంట్‌ని. ఈ కాల్ రికార్డ్ అవుతుంది. చెప్పండి, ఏ విషయం?",
+  "speech": {
+    "stt_language": "auto",
+    "codemix_auto_switch": true,
+    "tts_language": "en-IN",
+    "speaking_rate": 0.96,
+    "max_call_duration_seconds": 120,
+    "silence_timeout_seconds": 10,
+    "allow_call_transfer": false,
+    "enable_stitched_audio": true
+  },
+  "greeting": "Hello! Aparna here from Gateway Software Solutions. Who is this calling, please?",
   "input_variables": {
-    "owner_name": "Owner",
-    "status_note": "unavailable right now",
+    "call_direction": "inbound",
+    "company_name": "Gateway Software Solutions",
+    "representative_name": "Aparna",
+    "website_url": "https://www.gatewaywebs.com",
+    "company_phone": "+91 93911 15006",
     "caller_name": "",
+    "contact_name": "",
+    "outbound_instruction": "",
+    "owner_name": "Gateway Software Solutions",
+    "status_note": "",
     "allowed_info": "",
     "assistant_enabled": "true",
     "is_loop_call": "false"

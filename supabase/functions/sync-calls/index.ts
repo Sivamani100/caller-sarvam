@@ -3,6 +3,7 @@ import { verifyToolSecret } from "../_shared/crypto.ts";
 import { sendUserPushNotifications } from "../_shared/fcm.ts";
 import { formatDisplayPhone, normalizeIndianPhone } from "../_shared/phone.ts";
 import {
+  cleanCallerName,
   extractVariables,
   fetchSarvamInteractions,
   normalizeInteractionTranscript,
@@ -154,10 +155,20 @@ Deno.serve(async (req: Request) => {
         const durationNum = Number(item.duration_in_seconds ?? item.duration ?? 0);
         const durationSeconds = Number.isFinite(durationNum) && durationNum >= 0 ? durationNum : 0;
         const transcript = normalizeInteractionTranscript(item);
-        const urgency = normalizeUrgency(vars.urgency, durationSeconds, transcript);
-        const callerName = knownName ?? pickString(vars, "caller_name", "name");
-        const reason = pickString(vars, "reason", "call_reason");
-        const callbackTime = pickString(vars, "callback_time", "preferred_callback_time");
+        const urgency = normalizeUrgency(
+          vars.urgency ?? vars.disposition,
+          durationSeconds,
+          transcript,
+        );
+        const callerName =
+          knownName ?? cleanCallerName(pickString(vars, "caller_name", "lead_name", "name"));
+        const reason = pickString(vars, "reason", "call_reason", "interest_area");
+        const callbackTime = pickString(
+          vars,
+          "callback_time",
+          "demo_datetime",
+          "preferred_callback_time",
+        );
         const summary =
           pickString(vars, "summary", "call_summary") ??
           (urgency === "incomplete"

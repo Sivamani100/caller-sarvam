@@ -26,17 +26,28 @@ interface CallStartContext {
   caller_name: string;
 }
 
+const GATEWAY_COMPANY_NAME = "Gateway Software Solutions";
+const GATEWAY_REP_NAME = "Aparna";
+const GATEWAY_WEBSITE = "https://www.gatewaywebs.com";
+const GATEWAY_PHONE = "+91 93911 15006";
+
 const DEFAULT_FALLBACK = {
-  owner_name: "Owner",
-  status_note: "unavailable right now",
+  call_direction: "inbound",
+  company_name: GATEWAY_COMPANY_NAME,
+  representative_name: GATEWAY_REP_NAME,
+  website_url: GATEWAY_WEBSITE,
+  company_phone: GATEWAY_PHONE,
+  outbound_instruction: "",
+  owner_name: GATEWAY_COMPANY_NAME,
+  status_note: "",
   caller_name: "",
   allowed_info: "",
-  preferred_language: "te-IN",
+  preferred_language: "auto",
   summary_language: "en",
   assistant_enabled: true,
   is_loop_call: false,
   greeting:
-    "నమస్కారం! నేను Owner గారి AI అసిస్టెంట్‌ని. ఈ కాల్ రికార్డ్ అవుతుంది. చెప్పండి, ఏ విషయం?",
+    "Hello! Aparna from Gateway Software Solutions. Who is this calling, please?",
 };
 
 Deno.serve(async (req: Request) => {
@@ -90,7 +101,6 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ ...DEFAULT_FALLBACK, matched: false }, 200);
     }
 
-    // Loop prevention guard (if AI ever dialed its own forwarded SIM in future V2)
     if (callerNumber && callerNumber === aiNumber) {
       return jsonResponse(
         {
@@ -120,17 +130,20 @@ Deno.serve(async (req: Request) => {
     }
 
     const ctx = data[0] as CallStartContext;
-    const ownerName = ctx.owner_name || "Owner";
-    const greeting = (ctx.greeting_template || DEFAULT_FALLBACK.greeting).replaceAll(
-      "{owner_name}",
-      ownerName,
-    );
+    const ownerName = ctx.owner_name || GATEWAY_COMPANY_NAME;
+    const greeting = (ctx.greeting_template || DEFAULT_FALLBACK.greeting)
+      .replaceAll("{owner_name}", ownerName)
+      .replaceAll("{representative_name}", GATEWAY_REP_NAME)
+      .replaceAll("{company_name}", GATEWAY_COMPANY_NAME);
 
     // Non-blocking setup test verification handshake
     if (ctx.setup_test_requested_at) {
       const requestedAtMs = Date.parse(ctx.setup_test_requested_at);
-      const isRecentTest = Number.isFinite(requestedAtMs) && Date.now() - requestedAtMs <= 15 * 60 * 1000;
-      const isDifferentOrigin = !ctx.own_number || !callerNumber || callerNumber !== ctx.own_number;
+      const isRecentTest =
+        Number.isFinite(requestedAtMs) &&
+        Date.now() - requestedAtMs <= 15 * 60 * 1000;
+      const isDifferentOrigin =
+        !ctx.own_number || !callerNumber || callerNumber !== ctx.own_number;
 
       if (isRecentTest && isDifferentOrigin) {
         EdgeRuntime.waitUntil(
@@ -157,14 +170,28 @@ Deno.serve(async (req: Request) => {
       }
     }
 
+    EdgeRuntime.waitUntil(
+      writeAuditLog(supabaseAdmin, "call-start", "ok", interactionId, {
+        aiNumber,
+        callerNumber,
+        callerName: ctx.caller_name || null,
+      }),
+    );
+
     return jsonResponse(
       {
         matched: true,
+        call_direction: "inbound",
+        company_name: GATEWAY_COMPANY_NAME,
+        representative_name: GATEWAY_REP_NAME,
+        website_url: GATEWAY_WEBSITE,
+        company_phone: GATEWAY_PHONE,
+        outbound_instruction: "",
         owner_name: ownerName,
         status_note: ctx.status_note || "",
         caller_name: ctx.caller_name || "",
         allowed_info: ctx.allowed_info || "",
-        preferred_language: ctx.preferred_language || "te-IN",
+        preferred_language: ctx.preferred_language || "auto",
         summary_language: ctx.summary_language || "en",
         assistant_enabled: ctx.is_active,
         is_loop_call: false,
@@ -179,6 +206,9 @@ Deno.serve(async (req: Request) => {
         message: err instanceof Error ? err.message : String(err),
       }),
     );
-    return jsonResponse({ ...DEFAULT_FALLBACK, matched: false, fail_open: true }, 200);
+    return jsonResponse(
+      { ...DEFAULT_FALLBACK, matched: false, fail_open: true },
+      200,
+    );
   }
 });
