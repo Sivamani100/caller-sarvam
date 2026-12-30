@@ -1,0 +1,32 @@
+{
+  "name": "telugu-ai-call-assistant-v1",
+  "speech": {
+    "stt_language": "te-IN",
+    "codemix_auto_switch": true,
+    "tts_language": "te-IN",
+    "max_call_duration_seconds": 90,
+    "silence_timeout_seconds": 8,
+    "allow_call_transfer": false
+  },
+  "greeting": "నమస్కారం! నేను {owner_name} గారి AI అసిస్టెంట్‌ని. ఈ కాల్ రికార్డ్ అవుతుంది. చెప్పండి, ఏ విషయం?",
+  "input_variables": {
+    "owner_name": "Owner",
+    "status_note": "unavailable right now",
+    "caller_name": "",
+    "allowed_info": "",
+    "assistant_enabled": "true",
+    "is_loop_call": "false"
+  },
+  "output_variables": {
+    "caller_name": "string",
+    "reason": "string",
+    "callback_time": "string",
+    "urgency": ["urgent", "normal", "spam"],
+    "summary": "string"
+  },
+  "endpoints": {
+    "call_start": "https://zhpayihqgbpxlxlkxrfy.supabase.co/functions/v1/call-start",
+    "urgent_alert": "https://zhpayihqgbpxlxlkxrfy.supabase.co/functions/v1/urgent-alert",
+    "call_ended": "https://zhpayihqgbpxlxlkxrfy.supabase.co/functions/v1/call-ended"
+  }
+}

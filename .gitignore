@@ -1,0 +1,25 @@
+# Secrets & Environment Files
+.env
+.env.*
+!.env.example
+**/google-services.json
+**/*firebase-adminsdk*.json
+**/*.jks
+**/*.keystore
+**/key.properties
+
+# Supabase CLI temp state
+supabase/.temp/
+supabase/.branches/
+
+# Flutter build & IDE artifacts
+app/build/
+app/.dart_tool/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/.packages
+app/*.iml
+app/android/.gradle/
+app/android/local.properties
+app/android/app/debug/
+app/android/app/release/
