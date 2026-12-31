@@ -6,19 +6,28 @@
     "website": "https://www.gatewaywebs.com/",
     "phone": "+91 93911 15006",
     "email": "info@gatewaywebs.com",
+    "location": "Visakhapatnam, Andhra Pradesh",
     "representative": "Aparna"
   },
   "speech": {
-    "stt_language": "auto",
-    "codemix_auto_switch": true,
-    "tts_language": "en-IN",
-    "speaking_rate": 0.96,
+    "tts_model": "bulbul:v4",
+    "recommended_voice": "Tanya - Telugu Mix Narrator (or Kavitha / Pooja conversational Telugu female in Bulbul v4)",
+    "stt_language": "te-IN",
+    "tts_language": "te-IN",
+    "allow_language_switch_during_call": true,
+    "auto_detected_language_switch": true,
+    "output_numbers_in_indic": true,
+    "speaking_rate": 0.94,
+    "eagerness": "patient",
+    "background_sound": "quiet_office",
+    "temperature": 0.55,
     "max_call_duration_seconds": 120,
     "silence_timeout_seconds": 10,
     "allow_call_transfer": false,
-    "enable_stitched_audio": true
+    "enable_stitched_audio": true,
+    "pronunciation_dictionary_file": "sarvam/pronunciations.json"
   },
-  "greeting": "Hello! Aparna here from Gateway Software Solutions. Who is this calling, please?",
+  "greeting": "హలో అండి! గేట్‌వే సాఫ్ట్‌వేర్ సొల్యూషన్స్ నుంచి అపర్ణ మాట్లాడుతున్నాను. మీరు ఎవరు మాట్లాడుతున్నారండి?",
   "input_variables": {
     "call_direction": "inbound",
     "company_name": "Gateway Software Solutions",
@@ -38,6 +47,7 @@
     "caller_name": "string",
     "reason": "string",
     "callback_time": "string",
+    "callback_iso": "string",
     "urgency": ["urgent", "normal", "spam"],
     "summary": "string"
   },

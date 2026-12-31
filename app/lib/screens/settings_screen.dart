@@ -7,6 +7,7 @@ import '../models/user_profile.dart';
 import '../services/assistant_repository.dart';
 import '../services/auth_service.dart';
 import '../services/call_repository.dart';
+import '../services/callback_alarm_service.dart';
 import '../services/forwarding_service.dart';
 import '../services/push_service.dart';
 import '../widgets/ui_kit.dart';
@@ -35,17 +36,36 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   UserProfile? _profile;
   bool _busy = false;
+  bool _exactAlarmsReady = true;
+  int _savedCallersCount = 0;
+  bool? _aiActive;
 
   @override
   void initState() {
     super.initState();
     _loadProfile();
+    _checkAlarmPermission();
+  }
+
+  Future<void> _checkAlarmPermission() async {
+    final ok = await CallbackAlarmService.instance.canScheduleExactAlarms();
+    if (mounted) setState(() => _exactAlarmsReady = ok);
   }
 
   Future<void> _loadProfile() async {
     try {
       final p = await widget.assistantRepo.fetchProfile();
       if (mounted) setState(() => _profile = p);
+    } catch (_) {}
+    try {
+      final assistant = await widget.assistantRepo.fetchAssistant();
+      if (mounted && assistant != null) {
+        setState(() => _aiActive = assistant.isActive);
+      }
+    } catch (_) {}
+    try {
+      final callers = await widget.assistantRepo.fetchKnownCallers();
+      if (mounted) setState(() => _savedCallersCount = callers.length);
     } catch (_) {}
   }
 
@@ -54,11 +74,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
       widget.onOpenAssistant!();
       return;
     }
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => AssistantScreen(assistantRepo: widget.assistantRepo),
-      ),
-    );
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute(
+            builder: (_) =>
+                AssistantScreen(assistantRepo: widget.assistantRepo),
+          ),
+        )
+        .then((_) => _loadProfile());
   }
 
   Future<void> _signOut() async {
@@ -231,16 +254,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const AppIconBadge(
                   icon: LucideIcons.bot,
                   color: AppTheme.primaryTeal,
-                  backgroundColor: Colors.white,
+                  backgroundColor: AppTheme.cardSurface,
                   size: 46,
                   iconSize: 22,
                 ),
                 const SizedBox(width: 14),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      const Text(
                         'AI Voice & Saved Callers',
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
@@ -248,13 +271,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           color: AppTheme.ink,
                         ),
                       ),
-                      SizedBox(height: 2),
-                      Text(
+                      const SizedBox(height: 2),
+                      const Text(
                         'Customize your name, Telugu greeting, allowed info & VIP callers',
                         style: TextStyle(
                           fontSize: 12.5,
                           color: AppTheme.inkSecondary,
                         ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          StatusPill(
+                            icon: LucideIcons.users,
+                            label: '$_savedCallersCount Saved Callers',
+                            color: AppTheme.violet,
+                            backgroundColor: AppTheme.violetBg,
+                            borderColor: AppTheme.violetBorder,
+                          ),
+                          if (_aiActive != null)
+                            StatusPill(
+                              label: _aiActive! ? 'ACTIVE' : 'PAUSED',
+                              color: _aiActive!
+                                  ? AppTheme.successGreen
+                                  : AppTheme.spamAmber,
+                              backgroundColor: _aiActive!
+                                  ? AppTheme.successBg
+                                  : AppTheme.amberBg,
+                              showDot: _aiActive!,
+                            ),
+                        ],
                       ),
                     ],
                   ),
@@ -279,7 +327,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 AppIconBadge(
                   icon: LucideIcons.plane,
                   color: AppTheme.spamAmber,
-                  backgroundColor: Colors.white,
+                  backgroundColor: AppTheme.cardSurface,
                 ),
                 SizedBox(width: 12),
                 Expanded(
@@ -337,6 +385,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onPressed: ForwardingService.openAppNotificationSettings,
                     child: const Text('Channels'),
                   ),
+                ),
+                const Divider(),
+                ListTile(
+                  leading: AppIconBadge(
+                    icon: LucideIcons.clock,
+                    color: _exactAlarmsReady
+                        ? AppTheme.successGreen
+                        : AppTheme.spamAmber,
+                    size: 38,
+                    iconSize: 18,
+                  ),
+                  title: const Text(
+                    '5-Min Meeting Call Alarms',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+                  ),
+                  subtitle: Text(
+                    _exactAlarmsReady
+                        ? 'Exact Android AlarmClock permission active'
+                        : 'Allow exact alarms so 5-min meeting reminders ring on time',
+                    style: const TextStyle(fontSize: 12.5),
+                  ),
+                  trailing: StatusPill(
+                    label: _exactAlarmsReady ? 'ACTIVE' : 'ALLOW',
+                    color: _exactAlarmsReady
+                        ? AppTheme.successGreen
+                        : AppTheme.spamAmber,
+                  ),
+                  onTap: () async {
+                    await CallbackAlarmService.instance
+                        .requestExactAlarmsPermission();
+                    await _checkAlarmPermission();
+                  },
                 ),
                 const Divider(),
                 ListTile(

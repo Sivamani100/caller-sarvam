@@ -11,6 +11,7 @@ import {
   normalizeInteractionTranscript,
   normalizeUrgency,
   pickString,
+  resolveCallbackAtIso,
 } from "../_shared/sarvam.ts";
 import {
   corsHeaders,
@@ -84,8 +85,8 @@ Deno.serve(async (req: Request) => {
       normalizeIndianPhone(Deno.env.get("SARVAM_DEFAULT_AI_NUMBER")) ??
       FALLBACK_AI_NUMBER;
 
-    // Auto-discover connection_id and deployed app_version from active Sarvam deployments if available
-    if (!connectionId) {
+    // Always keep connection_id and live deployed app_version synced from Sarvam unless explicitly pinned
+    if (!connectionId || !body.app_version) {
       try {
         const deployments = await listSarvamDeployments(50);
         const match =
@@ -95,22 +96,30 @@ Deno.serve(async (req: Request) => {
         const foundConn = match?.connection_configs?.find(
           (c) => typeof c.connection_id === "string" && c.connection_id.trim().length > 0,
         )?.connection_id?.trim();
-        if (foundConn) {
+        if (foundConn && !connectionId) {
           connectionId = foundConn;
-          if (typeof match?.app_version === "number" && match.app_version >= 1) {
+        }
+        if (match) {
+          const updates: Record<string, unknown> = {};
+          if (!body.app_version && typeof match.app_version === "number" && match.app_version >= 1) {
             appVersion = match.app_version;
+            if (match.app_version !== assistant?.sarvam_app_version) {
+              updates.sarvam_app_version = match.app_version;
+            }
           }
-          if (match?.app_id) {
+          if (match.app_id && match.app_id !== assistant?.sarvam_app_id) {
             appId = match.app_id;
+            updates.sarvam_app_id = match.app_id;
           }
-          await supabaseAdmin
-            .from("assistants")
-            .update({
-              sarvam_connection_id: connectionId,
-              sarvam_app_version: appVersion,
-              sarvam_deployment_id: match?.deployment_id ?? assistant?.sarvam_deployment_id ?? null,
-            })
-            .eq("user_id", userId);
+          if (match.deployment_id && match.deployment_id !== assistant?.sarvam_deployment_id) {
+            updates.sarvam_deployment_id = match.deployment_id;
+          }
+          if (foundConn && foundConn !== assistant?.sarvam_connection_id) {
+            updates.sarvam_connection_id = foundConn;
+          }
+          if (Object.keys(updates).length > 0) {
+            await supabaseAdmin.from("assistants").update(updates).eq("user_id", userId);
+          }
         }
       } catch (_) {}
     }
@@ -249,6 +258,16 @@ Deno.serve(async (req: Request) => {
               ? `Outbound call (${row.purpose}) finished in ${Math.round(durationSeconds)}s.`
               : `Outbound AI call completed (${Math.round(durationSeconds)}s).`);
 
+          const callbackTime = pickString(vars, "callback_time", "demo_datetime");
+          const outStart =
+            pickString(interaction, "start_datetime", "attempted_at") ??
+            new Date().toISOString();
+          const callbackAt = resolveCallbackAtIso(
+            pickString(vars, "callback_iso", "callback_at", "meeting_iso"),
+            callbackTime,
+            outStart,
+          );
+
           await supabaseAdmin.from("calls").upsert(
             {
               user_id: userId,
@@ -258,13 +277,12 @@ Deno.serve(async (req: Request) => {
               caller_name:
                 cleanCallerName(row.contact_name) ??
                 cleanCallerName(pickString(vars, "caller_name", "lead_name", "name")),
-              start_time:
-                pickString(interaction, "start_datetime", "attempted_at") ??
-                new Date().toISOString(),
+              start_time: outStart,
               end_time: pickString(interaction, "end_datetime") ?? null,
               duration_seconds: durationSeconds,
               reason: row.purpose || pickString(vars, "reason", "call_reason", "interest_area"),
-              callback_time: pickString(vars, "callback_time", "demo_datetime"),
+              callback_time: callbackTime,
+              callback_at: callbackAt,
               urgency,
               summary,
               transcript,
@@ -387,8 +405,8 @@ Deno.serve(async (req: Request) => {
           agentPhoneNumber,
           userPhoneNumber: normalized,
           initialBotMessage: contactName
-            ? `Hello ${contactName}! This is Aparna calling from Gateway Software Solutions. Do you have a quick minute?`
-            : "Hello! This is Aparna calling from Gateway Software Solutions. Do you have a quick minute to talk?",
+            ? `హలో ${contactName} గారూ! గేట్‌వే సాఫ్ట్‌వేర్ సొల్యూషన్స్ నుంచి అపర్ణ మాట్లాడుతున్నానండి. ఒక్క నిమిషం ఫ్రీగా ఉన్నారా?`
+            : "హలో అండి! గేట్‌వే సాఫ్ట్‌వేర్ సొల్యూషన్స్ నుంచి అపర్ణ మాట్లాడుతున్నానండి. ఒక్క నిమిషం ఫ్రీగా ఉన్నారా?",
           agentVariables: {
             call_direction: "outbound",
             company_name: "Gateway Software Solutions",

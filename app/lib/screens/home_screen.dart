@@ -269,10 +269,20 @@ class _HomeScreenState extends State<HomeScreen> {
               (sum, c) => sum + c.billedMinutes,
             );
             final estUsageInr = (monthMinutes * 3.90 * 1.18).round();
+            final inboxCount = allCalls.where((c) => !c.isSpam).length;
+            final unreadCount =
+                allCalls.where((c) => !c.isRead && !c.isSpam).length;
+            final spamCount = allCalls.where((c) => c.isSpam).length;
+            final alarmsCount =
+                allCalls.where((c) => c.fiveMinAlarmTime != null).length;
 
             final query = _searchCtrl.text.trim().toLowerCase();
             final urgentCalls =
                 allCalls.where((c) => c.isUrgent).toList(growable: false);
+            final urgentAttentionCalls = urgentCalls
+                .where((c) => !c.isRead || c.isInProgress)
+                .take(5)
+                .toList(growable: false);
             final visibleCalls = allCalls.where((c) {
               final matchesFilter = switch (_filter) {
                 _CallFilter.urgent => c.isUrgent,
@@ -320,7 +330,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         const AppIconBadge(
                           icon: LucideIcons.smartphone,
                           color: AppTheme.spamAmber,
-                          backgroundColor: Colors.white,
+                          backgroundColor: AppTheme.cardSurface,
                         ),
                         const SizedBox(width: 12),
                         const Expanded(
@@ -348,7 +358,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         const SizedBox(width: 8),
                         FilledButton(
                           style: FilledButton.styleFrom(
-                            backgroundColor: AppTheme.spamAmber,
+                            backgroundColor: AppTheme.btnAmber,
                             minimumSize: const Size(0, 38),
                             padding: const EdgeInsets.symmetric(
                               horizontal: 14,
@@ -474,12 +484,56 @@ class _HomeScreenState extends State<HomeScreen> {
 
                 const SizedBox(height: 14),
 
-                // Filter Tabs
+                // Live Overview Stats Strip
+                Row(
+                  children: [
+                    Expanded(
+                      child: _OverviewStatTile(
+                        label: 'Unread',
+                        value: '$unreadCount',
+                        sublabel: urgentCalls.isNotEmpty
+                            ? '${urgentCalls.length} urgent'
+                            : 'inbox $inboxCount',
+                        icon: LucideIcons.inbox,
+                        color: unreadCount > 0
+                            ? AppTheme.brandBlue
+                            : AppTheme.inkMuted,
+                        onTap: () => setState(() => _filter = _CallFilter.all),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _OverviewStatTile(
+                        label: 'Alarms',
+                        value: '$alarmsCount',
+                        sublabel: alarmsCount > 0 ? '5m advance' : 'none due',
+                        icon: LucideIcons.bellRing,
+                        color: alarmsCount > 0
+                            ? AppTheme.violet
+                            : AppTheme.inkMuted,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _OverviewStatTile(
+                        label: 'Month',
+                        value: '${monthCalls.length}',
+                        sublabel: '${monthMinutes}m · ₹$estUsageInr',
+                        icon: LucideIcons.audioLines,
+                        color: AppTheme.primaryTeal,
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 12),
+
+                // Filter Tabs with live totals
                 PillToggleBar<_CallFilter>(
                   options: [
-                    const PillToggleOption(
+                    PillToggleOption(
                       value: _CallFilter.all,
-                      label: 'Inbox',
+                      label: 'Inbox ($inboxCount)',
                       accentColor: AppTheme.primaryTeal,
                     ),
                     PillToggleOption(
@@ -487,30 +541,15 @@ class _HomeScreenState extends State<HomeScreen> {
                       label: 'Urgent (${urgentCalls.length})',
                       accentColor: AppTheme.urgentRed,
                     ),
-                    const PillToggleOption(
+                    PillToggleOption(
                       value: _CallFilter.spam,
-                      label: 'Spam',
+                      label: 'Spam ($spamCount)',
                       accentColor: AppTheme.spamAmber,
                     ),
                   ],
                   selected: _filter,
                   onChanged: (next) => setState(() => _filter = next),
                 ),
-
-                if (monthMinutes > 0) ...[
-                  const SizedBox(height: 10),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: StatusPill(
-                      icon: LucideIcons.audioLines,
-                      color: AppTheme.inkSecondary,
-                      backgroundColor: Colors.white,
-                      borderColor: AppTheme.borderLight,
-                      label:
-                          'This month: ${monthCalls.length} calls · $monthMinutes billed min (~₹$estUsageInr)',
-                    ),
-                  ),
-                ],
 
                 const SizedBox(height: 16),
 
@@ -564,15 +603,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   )
                 else ...[
                   if (_filter == _CallFilter.all &&
-                      urgentCalls.any((c) => !c.isRead || c.isInProgress)) ...[
-                    const _SectionTitle(
-                      title: 'Urgent Attention',
+                      urgentAttentionCalls.isNotEmpty) ...[
+                    _SectionTitle(
+                      title: 'Urgent Attention (${urgentAttentionCalls.length})',
                       color: AppTheme.urgentRed,
                     ),
                     const SizedBox(height: 8),
-                    for (final c in urgentCalls
-                        .where((c) => !c.isRead || c.isInProgress)
-                        .take(5))
+                    for (final c in urgentAttentionCalls)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 10),
                         child: _CallCard(
@@ -584,7 +621,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 8),
                   ],
                   if (todayCalls.isNotEmpty) ...[
-                    const _SectionTitle(title: 'Today'),
+                    _SectionTitle(title: 'Today (${todayCalls.length})'),
                     const SizedBox(height: 8),
                     for (final c in todayCalls)
                       Padding(
@@ -598,7 +635,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                   if (earlierCalls.isNotEmpty) ...[
                     const SizedBox(height: 8),
-                    const _SectionTitle(title: 'Earlier'),
+                    _SectionTitle(title: 'Earlier (${earlierCalls.length})'),
                     const SizedBox(height: 8),
                     for (final c in earlierCalls)
                       Padding(
@@ -746,7 +783,7 @@ class _CallCard extends StatelessWidget {
         : '?';
 
     return AppCard(
-      color: isUrgent ? AppTheme.urgentBg : Colors.white,
+      color: isUrgent ? AppTheme.urgentBg : AppTheme.cardSurface,
       borderColor: isUrgent ? AppTheme.urgentBorder : AppTheme.borderLight,
       padding: const EdgeInsets.all(15),
       onTap: onTap,
@@ -834,16 +871,30 @@ class _CallCard extends StatelessWidget {
           const SizedBox(height: 12),
           Row(
             children: [
-              if (call.callbackTime != null && call.callbackTime!.isNotEmpty)
-                Flexible(
-                  child: StatusPill(
-                    icon: LucideIcons.calendarClock,
-                    color: AppTheme.violet,
-                    backgroundColor: AppTheme.violetBg,
-                    label: call.callbackTime!,
-                  ),
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    if (call.callbackTime != null && call.callbackTime!.isNotEmpty)
+                      StatusPill(
+                        icon: LucideIcons.calendarClock,
+                        color: AppTheme.violet,
+                        backgroundColor: AppTheme.violetBg,
+                        label: call.callbackTime!,
+                      ),
+                    if (call.fiveMinAlarmTime != null)
+                      StatusPill(
+                        icon: LucideIcons.bellRing,
+                        color: AppTheme.brandBlue,
+                        backgroundColor: AppTheme.brandBlueBg,
+                        label:
+                            'Alarm ${DateFormat.jm().format(call.fiveMinAlarmTime!)}',
+                      ),
+                  ],
                 ),
-              const Spacer(),
+              ),
+              const SizedBox(width: 8),
               if (call.isCalledBack)
                 const Padding(
                   padding: EdgeInsets.only(right: 8),
@@ -898,7 +949,7 @@ class _UrgencyPill extends StatelessWidget {
         return const StatusPill(
           label: 'URGENT',
           color: AppTheme.urgentRed,
-          backgroundColor: Colors.white,
+          backgroundColor: AppTheme.urgentBg,
           borderColor: AppTheme.urgentBorder,
           showDot: true,
         );
@@ -918,5 +969,75 @@ class _UrgencyPill extends StatelessWidget {
       default:
         return const SizedBox.shrink();
     }
+  }
+}
+
+class _OverviewStatTile extends StatelessWidget {
+  const _OverviewStatTile({
+    required this.label,
+    required this.value,
+    required this.sublabel,
+    required this.icon,
+    required this.color,
+    this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final String sublabel;
+  final IconData icon;
+  final Color color;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 14, color: color),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.inkMuted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: color,
+              height: 1.1,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            sublabel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.inkSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

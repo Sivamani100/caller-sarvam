@@ -54,7 +54,9 @@ class TeluguCallAssistantApp extends StatelessWidget {
     return MaterialApp(
       title: 'Telugu AI Call Assistant',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
+      theme: AppTheme.dark(),
+      darkTheme: AppTheme.dark(),
+      themeMode: ThemeMode.dark,
       home: AuthGate(
         authService: authService,
         assistantRepo: assistantRepo,

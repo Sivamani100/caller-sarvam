@@ -56,6 +56,163 @@ export function cleanCallerName(raw: unknown): string | null {
   return trimmed;
 }
 
+const IST_OFFSET_MS = 330 * 60 * 1000;
+
+function istPartsFromUtcMs(utcMs: number) {
+  const d = new Date(utcMs + IST_OFFSET_MS);
+  return {
+    year: d.getUTCFullYear(),
+    month: d.getUTCMonth(), // 0-indexed
+    day: d.getUTCDate(),
+    hour: d.getUTCHours(),
+    minute: d.getUTCMinutes(),
+  };
+}
+
+function utcIsoFromIstParts(
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  minute: number,
+): string {
+  const utcMs = Date.UTC(year, month, day, hour, minute, 0) - IST_OFFSET_MS;
+  return new Date(utcMs).toISOString();
+}
+
+/**
+ * Resolves either an extracted ISO callback timestamp or natural phrases
+ * like "Tomorrow 11 AM", "Today 5:30 PM", "In 30 minutes" to UTC ISO string.
+ */
+export function resolveCallbackAtIso(
+  callbackIsoRaw: unknown,
+  callbackTimeRaw: unknown,
+  referenceIso?: string | null,
+): string | null {
+  if (typeof callbackIsoRaw === "string" && callbackIsoRaw.trim().length > 0) {
+    const cleaned = callbackIsoRaw.trim();
+    const parsedMs = Date.parse(
+      /[zZ]|[+-]\d{2}:?\d{2}$/.test(cleaned) ? cleaned : `${cleaned}+05:30`,
+    );
+    if (Number.isFinite(parsedMs)) {
+      return new Date(parsedMs).toISOString();
+    }
+  }
+
+  if (typeof callbackTimeRaw !== "string" || callbackTimeRaw.trim().length === 0) {
+    return null;
+  }
+
+  const raw = callbackTimeRaw.trim().toLowerCase();
+  if (
+    raw === "not specified" ||
+    raw === "none" ||
+    raw === "n/a" ||
+    raw === "unknown"
+  ) {
+    return null;
+  }
+
+  const refParsed = referenceIso ? Date.parse(referenceIso) : NaN;
+  const refMs = Number.isFinite(refParsed) ? refParsed : Date.now();
+
+  // Relative durations: "in 15 min", "after 2 hours", "30 minutes"
+  const relMatch = raw.match(
+    /\b(?:in|after)?\s*(\d{1,3})\s*(min|mins|minute|minutes|hr|hrs|hour|hours)\b/,
+  );
+  if (relMatch) {
+    const amount = Number(relMatch[1]);
+    const unit = relMatch[2];
+    if (Number.isFinite(amount) && amount > 0 && amount <= 1440) {
+      const mult = unit.startsWith("hr") || unit.startsWith("hour") ? 3600_000 : 60_000;
+      return new Date(refMs + amount * mult).toISOString();
+    }
+  }
+
+  if (raw === "now" || raw === "asap" || raw.includes("immediately")) {
+    return new Date(refMs + 10 * 60_000).toISOString();
+  }
+
+  const refIst = istPartsFromUtcMs(refMs);
+  let dayOffset = 0;
+  let explicitDayWord = false;
+  if (raw.includes("day after tomorrow")) {
+    dayOffset = 2;
+    explicitDayWord = true;
+  } else if (raw.includes("tomorrow") || raw.includes("repu")) {
+    dayOffset = 1;
+    explicitDayWord = true;
+  } else if (raw.includes("today")) {
+    dayOffset = 0;
+    explicitDayWord = true;
+  }
+
+  let hour: number | null = null;
+  let minute = 0;
+
+  const clockMatch = raw.match(
+    /\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)\b/,
+  );
+  const twentyFourMatch = raw.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+  const oClockMatch = raw.match(/\b(\d{1,2})\s*(?:o'?clock|hrs)\b/);
+
+  if (clockMatch) {
+    let h = Number(clockMatch[1]);
+    const m = clockMatch[2] ? Number(clockMatch[2]) : 0;
+    const meridiem = clockMatch[3].replaceAll(".", "");
+    if (h >= 1 && h <= 12 && m >= 0 && m <= 59) {
+      if (meridiem === "pm" && h < 12) h += 12;
+      if (meridiem === "am" && h === 12) h = 0;
+      hour = h;
+      minute = m;
+    }
+  } else if (twentyFourMatch) {
+    hour = Number(twentyFourMatch[1]);
+    minute = Number(twentyFourMatch[2]);
+  } else if (oClockMatch) {
+    const h = Number(oClockMatch[1]);
+    if (h >= 1 && h <= 12) {
+      // Business hours assumption: 1-7 o'clock means PM unless morning stated
+      hour = raw.includes("morning") || h >= 8 ? h : h + 12;
+      minute = 0;
+    }
+  } else if (raw.includes("morning")) {
+    hour = 10;
+  } else if (raw.includes("afternoon") || raw.includes("lunch")) {
+    hour = 14;
+    minute = 30;
+  } else if (raw.includes("evening")) {
+    hour = 17;
+    minute = 30;
+  } else if (raw.includes("night")) {
+    hour = 20;
+    minute = 30;
+  }
+
+  if (hour === null) return null;
+
+  let candidateIso = utcIsoFromIstParts(
+    refIst.year,
+    refIst.month,
+    refIst.day + dayOffset,
+    hour,
+    minute,
+  );
+
+  // If no day word was given and the time already passed today, move to tomorrow
+  if (!explicitDayWord && Date.parse(candidateIso) <= refMs) {
+    candidateIso = utcIsoFromIstParts(
+      refIst.year,
+      refIst.month,
+      refIst.day + 1,
+      hour,
+      minute,
+    );
+  }
+
+  return candidateIso;
+}
+
 export function extractVariables(payload: Record<string, unknown>): Record<string, unknown> {
   const analyticsVars =
     payload.agent_variables && typeof payload.agent_variables === "object"

@@ -171,7 +171,7 @@ class _DpdpConsentScreenState extends State<_DpdpConsentScreen> {
                     const AppIconBadge(
                       icon: LucideIcons.shieldCheck,
                       color: AppTheme.primaryTeal,
-                      backgroundColor: Colors.white,
+                      backgroundColor: AppTheme.cardSurface,
                       size: 46,
                     ),
                     const SizedBox(width: 14),

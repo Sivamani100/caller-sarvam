@@ -9,6 +9,7 @@ import {
   normalizeInteractionTranscript,
   normalizeUrgency,
   pickString,
+  resolveCallbackAtIso,
 } from "../_shared/sarvam.ts";
 import {
   corsHeaders,
@@ -178,6 +179,11 @@ Deno.serve(async (req: Request) => {
         const startTime =
           pickString(item, "start_datetime", "start_time") ?? new Date().toISOString();
         const endTime = pickString(item, "end_datetime", "end_time") ?? null;
+        const callbackAt = resolveCallbackAtIso(
+          pickString(vars, "callback_iso", "callback_at", "meeting_iso"),
+          callbackTime,
+          startTime,
+        );
 
         const { error: insertErr } = await supabaseAdmin.from("calls").insert({
           user_id: ownerUserId,
@@ -191,6 +197,7 @@ Deno.serve(async (req: Request) => {
           duration_seconds: durationSeconds,
           reason,
           callback_time: callbackTime,
+          callback_at: callbackAt,
           urgency,
           summary,
           transcript,
@@ -220,6 +227,9 @@ Deno.serve(async (req: Request) => {
               type: "call_synced",
               interaction_id: interactionId,
               caller_number: callerNumber ?? "",
+              caller_name: callerDisplay,
+              callback_time: callbackTime ?? "",
+              callback_at: callbackAt ?? "",
             },
           });
         }

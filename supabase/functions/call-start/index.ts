@@ -42,12 +42,12 @@ const DEFAULT_FALLBACK = {
   status_note: "",
   caller_name: "",
   allowed_info: "",
-  preferred_language: "auto",
+  preferred_language: "te-IN",
   summary_language: "en",
   assistant_enabled: true,
   is_loop_call: false,
   greeting:
-    "Hello! Aparna from Gateway Software Solutions. Who is this calling, please?",
+    "హలో అండి! గేట్‌వే సాఫ్ట్‌వేర్ సొల్యూషన్స్ నుంచి అపర్ణ మాట్లాడుతున్నాను. మీరు ఎవరు మాట్లాడుతున్నారండి?",
 };
 
 Deno.serve(async (req: Request) => {

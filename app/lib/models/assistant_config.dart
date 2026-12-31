@@ -49,13 +49,13 @@ class AssistantConfig {
       sarvamConnectionId: map['sarvam_connection_id'] as String?,
       ownerDisplayName: (map['owner_display_name'] as String?) ?? '',
       greetingTemplate: (map['greeting_template'] as String?) ??
-          'Hello! Aparna from Gateway Software Solutions. Who is this calling, please?',
+          'హలో అండి! గేట్‌వే సాఫ్ట్‌వేర్ సొల్యూషన్స్ నుంచి అపర్ణ మాట్లాడుతున్నాను. మీరు ఎవరు మాట్లాడుతున్నారండి?',
       statusNote: (map['status_note'] as String?) ?? '',
       statusExpiresAt: map['status_expires_at'] != null
           ? DateTime.tryParse(map['status_expires_at'] as String)
           : null,
       allowedInfo: (map['allowed_info'] as String?) ?? '',
-      preferredLanguage: (map['preferred_language'] as String?) ?? 'auto',
+      preferredLanguage: (map['preferred_language'] as String?) ?? 'te-IN',
       summaryLanguage: (map['summary_language'] as String?) ?? 'en',
       isActive: (map['is_active'] as bool?) ?? true,
     );

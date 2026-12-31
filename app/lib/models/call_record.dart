@@ -1,3 +1,4 @@
+import '../core/callback_time_parser.dart';
 import '../core/phone_utils.dart';
 
 class TranscriptTurn {
@@ -47,6 +48,7 @@ class CallRecord {
     required this.billedMinutes,
     this.reason,
     this.callbackTime,
+    this.callbackAt,
     required this.urgency,
     this.summary,
     required this.transcript,
@@ -70,6 +72,7 @@ class CallRecord {
   final int billedMinutes;
   final String? reason;
   final String? callbackTime;
+  final DateTime? callbackAt;
   final String urgency; // urgent | normal | spam | in_progress | incomplete
   final String? summary;
   final List<TranscriptTurn> transcript;
@@ -82,6 +85,19 @@ class CallRecord {
   bool get isUrgent => urgency == 'urgent' || urgency == 'in_progress';
   bool get isSpam => urgency == 'spam';
   bool get isInProgress => source == 'urgent_tool' && endTime == null;
+
+  DateTime? get effectiveMeetingTime => CallbackTimeParser.resolveMeetingTime(
+        storedCallbackAt: callbackAt,
+        callbackTime: callbackTime,
+        referenceTime: startTime,
+      );
+
+  DateTime? get fiveMinAlarmTime {
+    if (isSpam || isCalledBack) return null;
+    final meeting = effectiveMeetingTime;
+    if (meeting == null) return null;
+    return CallbackTimeParser.computeAlarmTime(meeting);
+  }
 
   String get displayTitle {
     final cleaned = callerName?.trim() ?? '';
@@ -136,6 +152,9 @@ class CallRecord {
       billedMinutes: (map['billed_minutes'] as num?)?.toInt() ?? 0,
       reason: map['reason'] as String?,
       callbackTime: map['callback_time'] as String?,
+      callbackAt: map['callback_at'] != null
+          ? DateTime.tryParse(map['callback_at'] as String)?.toLocal()
+          : null,
       urgency: (map['urgency'] as String?) ?? 'normal',
       summary: map['summary'] as String?,
       transcript: turns,

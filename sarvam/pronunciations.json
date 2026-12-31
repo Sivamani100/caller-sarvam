@@ -1,0 +1,36 @@
+{
+  "pronunciations": {
+    "te-IN": {
+      "Gateway Software Solutions": "గేట్‌వే సాఫ్ట్‌వేర్ సొల్యూషన్స్",
+      "Gateway Webs": "గేట్‌వే వెబ్స్",
+      "gatewaywebs.com": "గేట్‌వే వెబ్స్ డాట్ కామ్",
+      "Website": "వెబ్‌సైట్",
+      "website": "వెబ్‌సైట్",
+      "Websites": "వెబ్‌సైట్లు",
+      "websites": "వెబ్‌సైట్లు",
+      "Software": "సాఫ్ట్‌వేర్",
+      "software": "సాఫ్ట్‌వేర్",
+      "Mobile App": "మొబైల్ యాప్",
+      "mobile app": "మొబైల్ యాప్",
+      "Mobile Apps": "మొబైల్ యాప్స్",
+      "Developer": "డెవలపర్",
+      "developer": "డెవలపర్",
+      "E-Commerce": "ఈ-కామర్స్",
+      "E-commerce": "ఈ-కామర్స్",
+      "e-commerce": "ఈ-కామర్స్",
+      "SEO": "ఎస్ ఈ ఓ",
+      "UI/UX": "యూఐ యూఎక్స్",
+      "Google Ads": "గూగుల్ యాడ్స్",
+      "Aparna": "అపర్ణ",
+      "Visakhapatnam": "విశాఖపట్నం",
+      "Vizag": "వైజాగ్",
+      "AI": "ఏఐ"
+    },
+    "en-IN": {
+      "gatewaywebs.com": "Gateway Webs dot com",
+      "UI/UX": "U I U X",
+      "SEO": "S E O",
+      "Aparna": "Ap-ar-na"
+    }
+  }
+}

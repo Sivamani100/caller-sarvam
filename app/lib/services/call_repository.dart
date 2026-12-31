@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/app_config.dart';
 import '../models/call_record.dart';
+import 'callback_alarm_service.dart';
 
 class CallRepository {
   CallRepository(this._client);
@@ -96,6 +97,27 @@ class CallRepository {
         .update({'is_called_back': calledBack, 'is_read': true})
         .eq('id', callId)
         .eq('user_id', _userId);
+    if (calledBack) {
+      await CallbackAlarmService.instance.cancelAlarm(callId);
+    }
+  }
+
+  Future<void> updateCallbackSchedule({
+    required String callId,
+    required DateTime? callbackAt,
+    required String? callbackTime,
+  }) async {
+    await _client
+        .from('calls')
+        .update({
+          'callback_at': callbackAt?.toUtc().toIso8601String(),
+          'callback_time': callbackTime,
+        })
+        .eq('id', callId)
+        .eq('user_id', _userId);
+    if (callbackAt == null) {
+      await CallbackAlarmService.instance.cancelAlarm(callId);
+    }
   }
 
   Future<int> clearAudioCache() async {
@@ -182,6 +204,7 @@ class CallRepository {
 
   Future<void> clearSingleCachedRecording(String callId) async {
     try {
+      await CallbackAlarmService.instance.cancelAlarm(callId);
       final tempDir = await getTemporaryDirectory();
       final cachedFile = File('${tempDir.path}/call_recording_$callId.wav');
       if (await cachedFile.exists()) {
@@ -200,6 +223,7 @@ class CallRepository {
     }
 
     try {
+      await CallbackAlarmService.instance.cancelAlarm(callId);
       final tempDir = await getTemporaryDirectory();
       final cachedFile = File('${tempDir.path}/call_recording_$callId.wav');
       if (await cachedFile.exists()) {

@@ -218,8 +218,10 @@ class _OutboundScreenState extends State<OutboundScreen> {
           final queue = snapshot.data ?? const <OutboundCallRecord>[];
           _hasDialingItems = queue.any((c) => c.isDialing);
           final queuedCount = queue.where((c) => c.isQueued).length;
-          final finishedCount =
-              queue.where((c) => c.isCompleted || c.isFailed).length;
+          final dialingCount = queue.where((c) => c.isDialing).length;
+          final doneCount = queue.where((c) => c.isCompleted).length;
+          final failedCount = queue.where((c) => c.isFailed).length;
+          final finishedCount = doneCount + failedCount;
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -233,7 +235,7 @@ class _OutboundScreenState extends State<OutboundScreen> {
                       const AppIconBadge(
                         icon: LucideIcons.alertTriangle,
                         color: AppTheme.spamAmber,
-                        backgroundColor: Colors.white,
+                        backgroundColor: AppTheme.cardSurface,
                       ),
                       const SizedBox(width: 12),
                       const Expanded(
@@ -407,7 +409,7 @@ class _OutboundScreenState extends State<OutboundScreen> {
                           icon: LucideIcons.radio,
                           label: 'Caller ID: ${AppConfig.defaultAiNumber}',
                           color: AppTheme.brandBlue,
-                          backgroundColor: Colors.white,
+                          backgroundColor: AppTheme.cardSurface,
                           borderColor: AppTheme.brandBlueBorder,
                         ),
                         const Spacer(),
@@ -438,7 +440,7 @@ class _OutboundScreenState extends State<OutboundScreen> {
                           vertical: 9,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: AppTheme.cardSurface,
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(color: AppTheme.brandBlueBorder),
                         ),
@@ -457,7 +459,7 @@ class _OutboundScreenState extends State<OutboundScreen> {
                       width: double.infinity,
                       child: FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          backgroundColor: AppTheme.brandBlue,
+                          backgroundColor: AppTheme.btnBlue,
                         ),
                         onPressed: (_calling || queuedCount == 0)
                             ? null
@@ -509,7 +511,42 @@ class _OutboundScreenState extends State<OutboundScreen> {
                     ),
                 ],
               ),
-              const SizedBox(height: 8),
+              if (queue.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    StatusPill(
+                      label: 'Queued: $queuedCount',
+                      color: AppTheme.spamAmber,
+                      backgroundColor: AppTheme.amberBg,
+                      borderColor: AppTheme.amberBorder,
+                    ),
+                    StatusPill(
+                      label: 'Dialing: $dialingCount',
+                      color: AppTheme.brandBlue,
+                      backgroundColor: AppTheme.brandBlueBg,
+                      borderColor: AppTheme.brandBlueBorder,
+                      showDot: dialingCount > 0,
+                    ),
+                    StatusPill(
+                      label: 'Done: $doneCount',
+                      color: AppTheme.successGreen,
+                      backgroundColor: AppTheme.successBg,
+                      borderColor: AppTheme.successBorder,
+                    ),
+                    if (failedCount > 0)
+                      StatusPill(
+                        label: 'Failed: $failedCount',
+                        color: AppTheme.urgentRed,
+                        backgroundColor: AppTheme.urgentBg,
+                        borderColor: AppTheme.urgentBorder,
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 10),
 
               if (queue.isEmpty)
                 const AppCard(

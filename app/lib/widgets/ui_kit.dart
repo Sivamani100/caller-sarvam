@@ -6,7 +6,7 @@ class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
     required this.child,
-    this.color = Colors.white,
+    this.color = AppTheme.cardSurface,
     this.borderColor = AppTheme.borderLight,
     this.padding = const EdgeInsets.all(16),
     this.radius = 24,
@@ -33,9 +33,9 @@ class AppCard extends StatelessWidget {
         shape: shape,
         shadows: [
           BoxShadow(
-            color: AppTheme.ink.withValues(alpha: 0.03),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
+            color: Colors.black.withValues(alpha: 0.28),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
@@ -73,7 +73,7 @@ class AppIconBadge extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: backgroundColor ?? color.withValues(alpha: 0.12),
+        color: backgroundColor ?? color.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(radius),
       ),
       alignment: Alignment.center,
@@ -105,7 +105,7 @@ class StatusPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: ShapeDecoration(
-        color: backgroundColor ?? color.withValues(alpha: 0.11),
+        color: backgroundColor ?? color.withValues(alpha: 0.16),
         shape: StadiumBorder(
           side: borderColor == null
               ? BorderSide.none
@@ -152,7 +152,9 @@ class AppHeaderIconButton extends StatelessWidget {
     this.onPressed,
     this.loading = false,
     this.color = AppTheme.ink,
-    this.backgroundColor = Colors.white,
+    this.backgroundColor = AppTheme.cardSurface,
+    this.badgeCount = 0,
+    this.badgeColor = AppTheme.urgentRed,
   });
 
   final IconData icon;
@@ -161,6 +163,8 @@ class AppHeaderIconButton extends StatelessWidget {
   final bool loading;
   final Color color;
   final Color backgroundColor;
+  final int badgeCount;
+  final Color badgeColor;
 
   @override
   Widget build(BuildContext context) {
@@ -168,31 +172,60 @@ class AppHeaderIconButton extends StatelessWidget {
       padding: const EdgeInsets.only(right: 8),
       child: Tooltip(
         message: tooltip,
-        child: Material(
-          color: backgroundColor,
-          shape: const CircleBorder(
-            side: BorderSide(color: AppTheme.borderLight),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: loading ? null : onPressed,
-            child: SizedBox(
-              width: 40,
-              height: 40,
-              child: Center(
-                child: loading
-                    ? SizedBox(
-                        width: 17,
-                        height: 17,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: color,
-                        ),
-                      )
-                    : Icon(icon, size: 19, color: color),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Material(
+              color: backgroundColor,
+              shape: const CircleBorder(
+                side: BorderSide(color: AppTheme.borderLight),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: loading ? null : onPressed,
+                child: SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: Center(
+                    child: loading
+                        ? SizedBox(
+                            width: 17,
+                            height: 17,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: color,
+                            ),
+                          )
+                        : Icon(icon, size: 19, color: color),
+                  ),
+                ),
               ),
             ),
-          ),
+            if (badgeCount > 0)
+              Positioned(
+                right: -2,
+                top: -2,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 1.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: badgeColor,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: AppTheme.surfaceBg, width: 1.5),
+                  ),
+                  child: Text(
+                    badgeCount > 99 ? '99+' : '$badgeCount',
+                    style: const TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -227,9 +260,9 @@ class PillToggleBar<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(4),
-      decoration: ShapeDecoration(
-        color: AppTheme.subtleSurface,
-        shape: const StadiumBorder(
+      decoration: const ShapeDecoration(
+        color: AppTheme.cardSurface,
+        shape: StadiumBorder(
           side: BorderSide(color: AppTheme.borderLight),
         ),
       ),
@@ -249,13 +282,13 @@ class PillToggleBar<T> extends StatelessWidget {
                   ),
                   decoration: ShapeDecoration(
                     color: opt.value == selected
-                        ? Colors.white
+                        ? AppTheme.pillSelectedSurface
                         : Colors.transparent,
                     shape: const StadiumBorder(),
                     shadows: opt.value == selected
                         ? [
                             BoxShadow(
-                              color: AppTheme.ink.withValues(alpha: 0.06),
+                              color: Colors.black.withValues(alpha: 0.2),
                               blurRadius: 8,
                               offset: const Offset(0, 2),
                             ),
@@ -268,7 +301,7 @@ class PillToggleBar<T> extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 12.5,
                         fontWeight: opt.value == selected
                             ? FontWeight.w700
                             : FontWeight.w600,
@@ -303,7 +336,7 @@ class StepNumberBadge extends StatelessWidget {
       width: 28,
       height: 28,
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
+        color: color.withValues(alpha: 0.18),
         shape: BoxShape.circle,
       ),
       alignment: Alignment.center,

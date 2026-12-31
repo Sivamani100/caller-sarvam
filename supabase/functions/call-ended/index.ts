@@ -9,6 +9,7 @@ import {
   normalizeTranscript,
   normalizeUrgency,
   pickString,
+  resolveCallbackAtIso,
 } from "../_shared/sarvam.ts";
 import {
   corsHeaders,
@@ -162,6 +163,11 @@ Deno.serve(async (req: Request) => {
     const startTime =
       pickString(payload, "start_datetime", "start_time") ?? new Date().toISOString();
     const endTime = pickString(payload, "end_datetime", "end_time") ?? new Date().toISOString();
+    const callbackAt = resolveCallbackAtIso(
+      pickString(vars, "callback_iso", "callback_at", "meeting_iso"),
+      callbackTime,
+      startTime,
+    );
 
     // Check if an urgent mid-call alert already ran for this interaction
     const { data: existingCall } = await supabaseAdmin
@@ -193,6 +199,7 @@ Deno.serve(async (req: Request) => {
         duration_seconds: durationSeconds,
         reason,
         callback_time: callbackTime,
+        callback_at: callbackAt,
         urgency,
         summary,
         transcript,
@@ -247,6 +254,9 @@ Deno.serve(async (req: Request) => {
           type: wasAlreadyUrgentAlerted ? "urgent_summary_update" : "call_urgent",
           interaction_id: interactionId,
           caller_number: callerNumber ?? "",
+          caller_name: callerDisplay,
+          callback_time: callbackTime ?? "",
+          callback_at: callbackAt ?? "",
         },
       });
     } else if (!isDuplicateWebhookDelivery && urgency === "normal") {
@@ -262,6 +272,9 @@ Deno.serve(async (req: Request) => {
           type: "call_summary",
           interaction_id: interactionId,
           caller_number: callerNumber ?? "",
+          caller_name: callerDisplay,
+          callback_time: callbackTime ?? "",
+          callback_at: callbackAt ?? "",
         },
       });
     }

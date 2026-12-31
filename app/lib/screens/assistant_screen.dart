@@ -223,7 +223,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
               secondary: AppIconBadge(
                 icon: LucideIcons.bot,
                 color: _isActive ? AppTheme.successGreen : AppTheme.inkMuted,
-                backgroundColor: Colors.white,
+                backgroundColor: AppTheme.cardSurface,
               ),
               title: const Text(
                 'Answer Forwarded Calls',

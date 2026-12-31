@@ -181,9 +181,9 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             const SizedBox(height: 4),
                             const StatusPill(
-                              label: 'Keep your SIM · 5s summaries',
+                              label: 'Gateway Software Solutions · AI Reception',
                               color: AppTheme.primaryTeal,
-                              backgroundColor: Colors.white,
+                              backgroundColor: AppTheme.cardSurface,
                               borderColor: AppTheme.tealBorder,
                               showDot: true,
                             ),

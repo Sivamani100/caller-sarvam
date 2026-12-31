@@ -10,6 +10,7 @@ import '../core/theme.dart';
 import '../models/call_record.dart';
 import '../services/assistant_repository.dart';
 import '../services/call_repository.dart';
+import '../services/callback_alarm_service.dart';
 import '../widgets/ui_kit.dart';
 
 class CallDetailsScreen extends StatefulWidget {
@@ -103,6 +104,99 @@ class _CallDetailsScreenState extends State<CallDetailsScreen> {
     if (launched) {
       await widget.callRepo.markCalledBack(_call.id);
       await _refreshLatest();
+    }
+  }
+
+  Future<void> _pickMeetingAlarm() async {
+    final now = DateTime.now();
+    final initial = _call.effectiveMeetingTime ?? now.add(const Duration(minutes: 30));
+    final firstDate = DateTime(now.year, now.month, now.day);
+    final initialDate = initial.isBefore(firstDate) ? firstDate : initial;
+
+    final pickedDate = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: firstDate,
+      lastDate: now.add(const Duration(days: 90)),
+    );
+    if (pickedDate == null || !mounted) return;
+
+    final pickedTime = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(initial),
+    );
+    if (pickedTime == null || !mounted) return;
+
+    final meetingTime = DateTime(
+      pickedDate.year,
+      pickedDate.month,
+      pickedDate.day,
+      pickedTime.hour,
+      pickedTime.minute,
+    );
+    if (!meetingTime.isAfter(now)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Pick a future meeting time.')),
+        );
+      }
+      return;
+    }
+
+    final formattedLabel = DateFormat('dd MMM, h:mm a').format(meetingTime);
+    try {
+      await widget.callRepo.updateCallbackSchedule(
+        callId: _call.id,
+        callbackAt: meetingTime,
+        callbackTime: formattedLabel,
+      );
+      final alarmAt = await CallbackAlarmService.instance.scheduleAdvanceAlarm(
+        key: _call.id,
+        interactionId: _call.interactionId,
+        callerLabel: _call.displayTitle,
+        meetingTime: meetingTime,
+        reason: _call.reason ?? _call.displaySubtitle,
+      );
+      await _refreshLatest();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              alarmAt != null
+                  ? '5-min advance alarm set for ${DateFormat('dd MMM, h:mm a').format(alarmAt)}.'
+                  : 'Meeting time saved.',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not set alarm: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _clearMeetingAlarm() async {
+    try {
+      await widget.callRepo.updateCallbackSchedule(
+        callId: _call.id,
+        callbackAt: null,
+        callbackTime: null,
+      );
+      await _refreshLatest();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Call alarm cancelled.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to clear alarm: $e')),
+        );
+      }
     }
   }
 
@@ -245,7 +339,7 @@ class _CallDetailsScreenState extends State<CallDetailsScreen> {
         children: [
           // Summary Card
           AppCard(
-            color: _call.isUrgent ? AppTheme.urgentBg : Colors.white,
+            color: _call.isUrgent ? AppTheme.urgentBg : AppTheme.cardSurface,
             borderColor:
                 _call.isUrgent ? AppTheme.urgentBorder : AppTheme.borderLight,
             child: Column(
@@ -266,7 +360,7 @@ class _CallDetailsScreenState extends State<CallDetailsScreen> {
                     StatusPill(
                       label: _call.urgency.toUpperCase(),
                       color: urgencyColor,
-                      backgroundColor: Colors.white,
+                      backgroundColor: AppTheme.subtleSurface,
                       borderColor: urgencyColor.withValues(alpha: 0.35),
                       showDot: _call.isUrgent,
                     ),
@@ -290,9 +384,7 @@ class _CallDetailsScreenState extends State<CallDetailsScreen> {
                     StatusPill(
                       icon: LucideIcons.clock,
                       color: AppTheme.inkSecondary,
-                      backgroundColor: _call.isUrgent
-                          ? Colors.white
-                          : AppTheme.subtleSurface,
+                      backgroundColor: AppTheme.subtleSurface,
                       label: DateFormat('dd MMM, h:mm a').format(_call.startTime),
                     ),
                     StatusPill(
@@ -324,7 +416,7 @@ class _CallDetailsScreenState extends State<CallDetailsScreen> {
               Expanded(
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppTheme.successGreen,
+                    backgroundColor: AppTheme.btnGreen,
                   ),
                   onPressed: _call.callerNumber == null ? null : _callBack,
                   icon: const Icon(LucideIcons.phoneCall, size: 17),
@@ -334,7 +426,7 @@ class _CallDetailsScreenState extends State<CallDetailsScreen> {
               const SizedBox(width: 10),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  backgroundColor: Colors.white,
+                  backgroundColor: AppTheme.cardSurface,
                   foregroundColor: AppTheme.violet,
                   side: const BorderSide(color: AppTheme.violetBorder),
                 ),
@@ -346,6 +438,126 @@ class _CallDetailsScreenState extends State<CallDetailsScreen> {
           ),
 
           const SizedBox(height: 16),
+
+          // 5-Minute Advance Meeting / Callback Alarm Card
+          Builder(
+            builder: (context) {
+              final meetingAt = _call.effectiveMeetingTime;
+              final alarmAt = _call.fiveMinAlarmTime;
+              final hasAlarm = alarmAt != null && meetingAt != null;
+
+              return AppCard(
+                color: hasAlarm ? AppTheme.brandBlueBg : AppTheme.cardSurface,
+                borderColor:
+                    hasAlarm ? AppTheme.brandBlueBorder : AppTheme.borderLight,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        AppIconBadge(
+                          icon: hasAlarm
+                              ? LucideIcons.bellRing
+                              : LucideIcons.calendarClock,
+                          color: hasAlarm
+                              ? AppTheme.brandBlue
+                              : AppTheme.violet,
+                          backgroundColor: hasAlarm
+                              ? AppTheme.cardSurface
+                              : AppTheme.violetBg,
+                          size: 38,
+                          iconSize: 18,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                '5-Minute Call Alarm',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 15,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                hasAlarm
+                                    ? 'Alarm rings at ${DateFormat('h:mm a').format(alarmAt)} (5m before ${DateFormat('dd MMM, h:mm a').format(meetingAt)})'
+                                    : (meetingAt != null
+                                        ? 'Meeting time (${DateFormat('dd MMM, h:mm a').format(meetingAt)}) already passed'
+                                        : 'Set a meeting time to trigger an alarm 5 minutes earlier'),
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: AppTheme.inkSecondary,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        FilledButton.tonalIcon(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 38),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            backgroundColor: hasAlarm
+                                ? AppTheme.cardSurface
+                                : AppTheme.violetBg,
+                            foregroundColor:
+                                hasAlarm ? AppTheme.brandBlue : AppTheme.violet,
+                          ),
+                          onPressed: _pickMeetingAlarm,
+                          icon: const Icon(LucideIcons.clock, size: 15),
+                          label: Text(
+                            hasAlarm ? 'Change Time' : 'Set Meeting Time',
+                          ),
+                        ),
+                        if (hasAlarm) ...[
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(0, 38),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 8,
+                              ),
+                              backgroundColor: AppTheme.cardSurface,
+                            ),
+                            onPressed: () =>
+                                CallbackAlarmService.instance.openSystemClockAlarm(
+                              callerLabel: _call.displayTitle,
+                              meetingTime: meetingAt,
+                            ),
+                            icon: const Icon(LucideIcons.bell, size: 15),
+                            label: const Text('Phone Clock'),
+                          ),
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppTheme.urgentRed,
+                              minimumSize: const Size(0, 38),
+                            ),
+                            onPressed: _clearMeetingAlarm,
+                            child: const Text('Clear'),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+
+          const SizedBox(height: 14),
 
           // Audio Recording Card
           AppCard(
@@ -423,7 +635,7 @@ class _CallDetailsScreenState extends State<CallDetailsScreen> {
                         children: [
                           IconButton.filled(
                             style: IconButton.styleFrom(
-                              backgroundColor: AppTheme.primaryTeal,
+                              backgroundColor: AppTheme.btnTeal,
                               minimumSize: const Size(46, 46),
                             ),
                             onPressed: _loadingAudio ? null : _loadAndPlayAudio,
@@ -544,7 +756,9 @@ class _CallDetailsScreenState extends State<CallDetailsScreen> {
                     ),
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: turn.isAgent ? AppTheme.tealBg : Colors.white,
+                      color: turn.isAgent
+                          ? AppTheme.tealBg
+                          : AppTheme.subtleSurface,
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
                         color: turn.isAgent

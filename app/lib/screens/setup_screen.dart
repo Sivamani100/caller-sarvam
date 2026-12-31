@@ -446,7 +446,7 @@ class _SetupScreenState extends State<SetupScreen> {
                   const AppIconBadge(
                     icon: LucideIcons.alertCircle,
                     color: AppTheme.urgentRed,
-                    backgroundColor: Colors.white,
+                    backgroundColor: AppTheme.cardSurface,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -490,7 +490,7 @@ class _SetupScreenState extends State<SetupScreen> {
                     AppIconBadge(
                       icon: heroIcon,
                       color: heroColor,
-                      backgroundColor: Colors.white,
+                      backgroundColor: AppTheme.cardSurface,
                       size: 42,
                     ),
                     const SizedBox(width: 12),
@@ -510,7 +510,7 @@ class _SetupScreenState extends State<SetupScreen> {
                           horizontal: 14,
                           vertical: 6,
                         ),
-                        backgroundColor: Colors.white,
+                        backgroundColor: AppTheme.cardSurface,
                         foregroundColor: heroColor,
                       ),
                       onPressed: _checking ? null : _checkStatusNow,
@@ -532,7 +532,7 @@ class _SetupScreenState extends State<SetupScreen> {
                           : sarvamReady
                               ? AppTheme.successGreen
                               : AppTheme.urgentRed,
-                      backgroundColor: Colors.white,
+                      backgroundColor: AppTheme.cardSurface,
                       borderColor: heroBorder,
                       label: _sarvamStatus == null
                           ? 'Sarvam Line: Unknown'
@@ -547,7 +547,7 @@ class _SetupScreenState extends State<SetupScreen> {
                       color: verified
                           ? AppTheme.successGreen
                           : AppTheme.spamAmber,
-                      backgroundColor: Colors.white,
+                      backgroundColor: AppTheme.cardSurface,
                       borderColor: heroBorder,
                       label: verified
                           ? 'SIM Forwarding: VERIFIED'
@@ -573,7 +573,7 @@ class _SetupScreenState extends State<SetupScreen> {
                   width: double.infinity,
                   child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
-                      backgroundColor: Colors.white,
+                      backgroundColor: AppTheme.cardSurface,
                       side: BorderSide(color: heroBorder),
                     ),
                     onPressed: _dialAiDirectly,
@@ -867,7 +867,7 @@ class _SetupScreenState extends State<SetupScreen> {
                     Expanded(
                       child: FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          backgroundColor: AppTheme.brandBlue,
+                          backgroundColor: AppTheme.btnBlue,
                         ),
                         onPressed: _openCallSettings,
                         icon: const Icon(LucideIcons.slidersHorizontal, size: 16),
@@ -1017,8 +1017,8 @@ class _SetupScreenState extends State<SetupScreen> {
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
                       backgroundColor: verified
-                          ? AppTheme.successGreen
-                          : AppTheme.violet,
+                          ? AppTheme.btnGreen
+                          : AppTheme.btnViolet,
                     ),
                     onPressed: _testing ? null : _startVerificationTest,
                     icon: const Icon(LucideIcons.shieldCheck, size: 18),

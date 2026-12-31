@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:telugu_call_assistant/core/callback_time_parser.dart';
 import 'package:telugu_call_assistant/core/phone_utils.dart';
 import 'package:telugu_call_assistant/core/theme.dart';
 import 'package:telugu_call_assistant/models/assistant_config.dart';
@@ -11,6 +12,7 @@ import 'package:telugu_call_assistant/models/outbound_call.dart';
 import 'package:telugu_call_assistant/models/setup_status.dart';
 import 'package:telugu_call_assistant/models/user_profile.dart';
 import 'package:telugu_call_assistant/screens/assistant_screen.dart';
+import 'package:telugu_call_assistant/screens/home_screen.dart';
 import 'package:telugu_call_assistant/screens/main_shell.dart';
 import 'package:telugu_call_assistant/screens/outbound_screen.dart';
 import 'package:telugu_call_assistant/screens/settings_screen.dart';
@@ -109,7 +111,7 @@ class _FakeAssistantRepo extends AssistantRepository {
 }
 
 class _FakeCallRepo extends CallRepository {
-  _FakeCallRepo()
+  _FakeCallRepo({this.calls = const []})
       : super(
           SupabaseClient(
             'https://example.supabase.co',
@@ -118,9 +120,11 @@ class _FakeCallRepo extends CallRepository {
           ),
         );
 
+  final List<CallRecord> calls;
+
   @override
   Stream<List<CallRecord>> watchRecentCalls({int limit = 50}) =>
-      Stream.value(const []);
+      Stream.value(calls);
 }
 
 class _FakeAuthService extends AuthService {
@@ -289,6 +293,47 @@ void main() {
         'urgency': 'normal',
       });
       expect(unknownNamed.displayTitle, '+91 83095 22465');
+    });
+  });
+
+  group('CallbackTimeParser', () {
+    test('parses natural callback phrases into future meeting times and 5-min alarms', () {
+      final ref = DateTime(2026, 12, 30, 18, 0);
+
+      final tomorrow11am = CallbackTimeParser.resolveMeetingTime(
+        callbackTime: 'Tomorrow 11 AM',
+        referenceTime: ref,
+      );
+      expect(tomorrow11am, DateTime(2026, 12, 31, 11, 0));
+      final alarm11am = CallbackTimeParser.computeAlarmTime(
+        tomorrow11am!,
+        now: ref,
+      );
+      expect(alarm11am, DateTime(2026, 12, 31, 10, 55));
+
+      final rel = CallbackTimeParser.resolveMeetingTime(
+        callbackTime: 'In 30 minutes',
+        referenceTime: ref,
+      );
+      expect(rel, DateTime(2026, 12, 30, 18, 30));
+      expect(
+        CallbackTimeParser.computeAlarmTime(rel!, now: ref),
+        DateTime(2026, 12, 30, 18, 25),
+      );
+
+      final urgentSoon = DateTime(2026, 12, 30, 18, 3);
+      final graceAlarm = CallbackTimeParser.computeAlarmTime(
+        urgentSoon,
+        now: ref,
+      );
+      expect(graceAlarm, isNotNull);
+      expect(graceAlarm!.isAfter(ref), isTrue);
+
+      final pastMeeting = DateTime(2026, 12, 30, 17, 45);
+      expect(
+        CallbackTimeParser.computeAlarmTime(pastMeeting, now: ref),
+        isNull,
+      );
     });
   });
 
@@ -475,6 +520,72 @@ void main() {
         findsNothing,
       );
       expect(find.text('AI Voice'), findsOneWidget);
+    });
+
+    testWidgets('HomeScreen renders dark stats strip and live filter counts', (
+      tester,
+    ) async {
+      final futureCallback = DateTime.now().add(const Duration(hours: 2));
+      final sampleCalls = [
+        CallRecord.fromMap({
+          'id': 'c-urgent',
+          'user_id': 'u1',
+          'interaction_id': '20261230/u1',
+          'agent_id': 'agent-1',
+          'caller_number': '+919876543210',
+          'caller_name': 'Kiran',
+          'start_time': DateTime.now().toIso8601String(),
+          'duration_seconds': 55,
+          'billed_minutes': 1,
+          'urgency': 'urgent',
+          'reason': 'Needs custom billing software',
+          'callback_time': 'In 2 hours',
+          'callback_at': futureCallback.toUtc().toIso8601String(),
+          'summary': 'Kiran asked for billing software callback.',
+          'is_read': false,
+        }),
+        CallRecord.fromMap({
+          'id': 'c-spam',
+          'user_id': 'u1',
+          'interaction_id': '20261230/u2',
+          'agent_id': 'agent-1',
+          'caller_number': '+919111122222',
+          'start_time': DateTime.now().toIso8601String(),
+          'duration_seconds': 18,
+          'billed_minutes': 1,
+          'urgency': 'spam',
+          'summary': 'Credit card promo',
+          'is_read': true,
+        }),
+      ];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark(),
+          home: HomeScreen(
+            callRepo: _FakeCallRepo(calls: sampleCalls),
+            assistantRepo: _FakeAssistantRepo(sarvamReady: true),
+            onOpenSetup: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Unread'), findsOneWidget);
+      expect(find.text('Alarms'), findsOneWidget);
+      expect(find.text('Month'), findsOneWidget);
+      expect(find.text('Inbox (1)'), findsOneWidget);
+      expect(find.text('Urgent (1)'), findsOneWidget);
+      expect(find.text('Spam (1)'), findsOneWidget);
+      expect(find.text('Urgent Attention (1)'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Today (1)'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Today (1)'), findsOneWidget);
+      expect(find.text('Kiran'), findsAtLeastNWidgets(1));
     });
   });
 }

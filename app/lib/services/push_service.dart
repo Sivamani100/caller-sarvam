@@ -8,7 +8,41 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/callback_time_parser.dart';
 import '../firebase_options.dart';
+import 'callback_alarm_service.dart';
+
+Future<void> _scheduleAlarmFromRemoteData(Map<String, dynamic> data) async {
+  final interactionId = (data['interaction_id'] as String?) ?? '';
+  final rawCallbackAt = (data['callback_at'] as String?)?.trim();
+  final rawCallbackTime = (data['callback_time'] as String?)?.trim();
+  if ((rawCallbackAt == null || rawCallbackAt.isEmpty) &&
+      (rawCallbackTime == null || rawCallbackTime.isEmpty)) {
+    return;
+  }
+
+  final stored = rawCallbackAt != null && rawCallbackAt.isNotEmpty
+      ? DateTime.tryParse(rawCallbackAt)
+      : null;
+  final meetingAt = CallbackTimeParser.resolveMeetingTime(
+    storedCallbackAt: stored,
+    callbackTime: rawCallbackTime,
+    referenceTime: DateTime.now(),
+  );
+  if (meetingAt == null) return;
+
+  final callerLabel = (data['caller_name'] as String?)?.trim().isNotEmpty == true
+      ? (data['caller_name'] as String).trim()
+      : ((data['caller_number'] as String?) ?? 'Caller');
+
+  await CallbackAlarmService.instance.scheduleAdvanceAlarm(
+    key: interactionId.isNotEmpty ? interactionId : 'remote_${meetingAt.millisecondsSinceEpoch}',
+    interactionId: interactionId,
+    callerLabel: callerLabel,
+    meetingTime: meetingAt,
+    reason: (data['body'] as String?),
+  );
+}
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -18,6 +52,8 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
         options: DefaultFirebaseOptions.currentPlatform,
       );
     }
+    await CallbackAlarmService.instance.initialize();
+    await _scheduleAlarmFromRemoteData(message.data);
   } catch (_) {}
 }
 
@@ -86,9 +122,27 @@ class PushService {
             AndroidFlutterLocalNotificationsPlugin>();
     await androidPlugin?.createNotificationChannel(urgentChannel);
     await androidPlugin?.createNotificationChannel(summaryChannel);
+    await androidPlugin?.createNotificationChannel(CallbackAlarmService.alarmChannel);
+    await CallbackAlarmService.instance.initialize(plugin: _localNotifications);
     if (Platform.isAndroid) {
       await androidPlugin?.requestNotificationsPermission();
+      await CallbackAlarmService.instance.requestExactAlarmsPermission();
     }
+
+    try {
+      final launchDetails =
+          await _localNotifications.getNotificationAppLaunchDetails();
+      final launchPayload = launchDetails?.notificationResponse?.payload;
+      if (launchDetails?.didNotificationLaunchApp == true &&
+          launchPayload != null &&
+          launchPayload.isNotEmpty) {
+        final map = jsonDecode(launchPayload) as Map<String, dynamic>;
+        final interactionId = map['interaction_id'] as String?;
+        if (interactionId != null && interactionId.isNotEmpty) {
+          _openedInteractionController.add(interactionId);
+        }
+      }
+    } catch (_) {}
 
     try {
       if (Firebase.apps.isEmpty) {
@@ -163,6 +217,7 @@ class PushService {
   }
 
   Future<void> _handleForegroundMessage(RemoteMessage message) async {
+    await _scheduleAlarmFromRemoteData(message.data);
     final notification = message.notification;
     final data = message.data;
     final title = notification?.title ?? data['title'] as String? ?? 'AI Call Update';
